@@ -4,6 +4,10 @@ export interface Hora {
   m: number;
 }
 
+/** Tema de las ventanas: el del sistema, o claro u oscuro siempre. */
+export type Tema = "sistema" | "claro" | "oscuro";
+const TEMAS: Tema[] = ["sistema", "claro", "oscuro"];
+
 /** Opciones de la app. Se guardan en la tabla settings como pares clave-valor de texto. */
 export interface Opciones {
   /** Hora a la que avisa algo con fecha pero sin hora. */
@@ -14,6 +18,7 @@ export interface Opciones {
   horaTarde: Hora;
   /** Cada cuántos minutos vuelve a avisar un elemento insistente. */
   insistenciaMin: number;
+  tema: Tema;
   /** Atajo global de captura, en el formato del plugin: "Alt+Space", "Cmd+Shift+KeyN"… */
   atajo: string;
 }
@@ -23,6 +28,7 @@ export const OPCIONES_POR_DEFECTO: Opciones = {
   horaManana: { h: 9, m: 0 },
   horaTarde: { h: 16, m: 0 },
   insistenciaMin: 5,
+  tema: "sistema",
   atajo: "Alt+Space",
 };
 
@@ -32,6 +38,7 @@ export const CLAVES = {
   horaManana: "hora_manana",
   horaTarde: "hora_tarde",
   insistenciaMin: "insistencia_min",
+  tema: "tema",
   atajo: "atajo",
 } as const satisfies Record<keyof Opciones, string>;
 
@@ -57,6 +64,7 @@ export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones 
     horaManana: leerHora(ajustes[CLAVES.horaManana] ?? "") ?? d.horaManana,
     horaTarde: leerHora(ajustes[CLAVES.horaTarde] ?? "") ?? d.horaTarde,
     insistenciaMin: Number.isInteger(insistencia) && insistencia >= 1 ? insistencia : d.insistenciaMin,
+    tema: TEMAS.find((t) => t === ajustes[CLAVES.tema]) ?? d.tema,
     atajo: ajustes[CLAVES.atajo]?.trim() || d.atajo,
   };
 }
@@ -68,6 +76,7 @@ export function ajustesDesdeOpciones(o: Opciones): Record<string, string> {
     [CLAVES.horaManana]: escribirHora(o.horaManana),
     [CLAVES.horaTarde]: escribirHora(o.horaTarde),
     [CLAVES.insistenciaMin]: String(o.insistenciaMin),
+    [CLAVES.tema]: o.tema,
     [CLAVES.atajo]: o.atajo,
   };
 }
