@@ -25,8 +25,13 @@ export function useApertura(alAbrir?: () => void): "visible" | "oculta" {
   return abierta ? "visible" : "oculta";
 }
 
-/** Entrada de la ventana: fundido con una caída y escala ligeras. La salida es instantánea. */
+/**
+ * Entrada de la ventana: un fundido corto con una caída mínima, sin escala.
+ * El contenido llega unos milisegundos después que la ventana (espera al evento de foco),
+ * así que la entrada tiene que ser suave: un muelle con escala se veía como un latigazo.
+ * La salida es instantánea.
+ */
 export const ENTRADA_VENTANA: Variants = {
-  oculta: { opacity: 0, y: -8, scale: 0.98, transition: { duration: 0 } },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 520, damping: 34 } },
+  oculta: { opacity: 0, y: -4, transition: { duration: 0 } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.16, ease: [0.2, 0.8, 0.2, 1] } },
 };
