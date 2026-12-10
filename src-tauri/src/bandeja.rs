@@ -1,16 +1,35 @@
 //! Icono de la barra de menú (bandeja del sistema) y panel "Hoy".
 
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Manager, Runtime,
     image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+
 use tauri_plugin_positioner::{Position, WindowExt};
 
 use crate::ventanas;
 
 pub const VENTANA_PANEL: &str = "panel";
+
+/// Cuándo se cerró el panel por perder el foco. Al hacer clic en el icono con el
+/// panel abierto, primero pierde el foco (y se cierra) y luego llega el clic: sin
+/// esto, el clic lo volvería a abrir. Se guarda como estado de la app (`app.manage`).
+#[derive(Default)]
+pub struct CierrePorFoco(Mutex<Option<Instant>>);
+
+/// Un clic en el icono que llegue antes de este margen se toma como "cerrar".
+const MARGEN_CLIC_TRAS_CIERRE: Duration = Duration::from_millis(300);
+
+/// El panel se cierra solo al hacer clic fuera o cambiar de app.
+/// No oculta la app: el foco ya se ha ido a otra.
+pub fn al_perder_foco<R: Runtime>(panel: &tauri::Window<R>) {
+    let _ = panel.hide();
+    *panel.state::<CierrePorFoco>().0.lock().unwrap() = Some(Instant::now());
+}
 
 /// Crea el icono de la bandeja. Clic izquierdo: abre o cierra el panel.
 /// Clic derecho: menú con "Salir" (sin Dock, es la única forma de cerrar la app).
@@ -49,9 +68,15 @@ fn alternar_panel(app: &AppHandle) {
     let Some(panel) = app.get_webview_window(VENTANA_PANEL) else {
         return;
     };
+    let recien_cerrado = app
+        .state::<CierrePorFoco>()
+        .0
+        .lock()
+        .unwrap()
+        .is_some_and(|cuando| cuando.elapsed() < MARGEN_CLIC_TRAS_CIERRE);
     if panel.is_visible().unwrap_or(false) {
         ventanas::ocultar(app, &panel);
-    } else {
+    } else if !recien_cerrado {
         let _ = panel.move_window(Position::TrayBottomCenter);
         let _ = panel.show();
         let _ = panel.set_focus();

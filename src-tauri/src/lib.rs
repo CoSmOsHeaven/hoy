@@ -3,7 +3,7 @@ mod basedatos;
 mod captura;
 mod ventanas;
 
-use tauri::WindowEvent;
+use tauri::{Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,15 +20,20 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            app.manage(bandeja::CierrePorFoco::default());
             bandeja::crear(app.handle())?;
             Ok(())
         })
         .on_window_event(|ventana, evento| {
-            // La captura se cierra sola al perder el foco (clic fuera, cambio de app…).
-            if ventana.label() == captura::VENTANA_CAPTURA
-                && matches!(evento, WindowEvent::Focused(false))
-            {
-                let _ = ventana.hide();
+            // Panel y captura se cierran solos al perder el foco (clic fuera, cambio de app…).
+            if matches!(evento, WindowEvent::Focused(false)) {
+                match ventana.label() {
+                    captura::VENTANA_CAPTURA => {
+                        let _ = ventana.hide();
+                    }
+                    bandeja::VENTANA_PANEL => bandeja::al_perder_foco(ventana),
+                    _ => {}
+                }
             }
         })
         .run(tauri::generate_context!())
