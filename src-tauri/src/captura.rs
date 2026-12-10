@@ -35,8 +35,7 @@ fn alternar<R: Runtime>(app: &AppHandle<R>) {
         ventanas::ocultar(app, &ventana);
     } else {
         let _ = ventana.center();
-        let _ = ventana.show();
-        let _ = ventana.set_focus();
+        ventanas::mostrar(&ventana);
     }
 }
 

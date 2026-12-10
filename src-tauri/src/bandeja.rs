@@ -78,8 +78,7 @@ fn alternar_panel(app: &AppHandle) {
         ventanas::ocultar(app, &panel);
     } else if !recien_cerrado {
         let _ = panel.move_window(Position::TrayBottomCenter);
-        let _ = panel.show();
-        let _ = panel.set_focus();
+        ventanas::mostrar(&panel);
     }
 }
 

@@ -22,6 +22,12 @@ pub fn run() {
 
             app.manage(bandeja::CierrePorFoco::default());
             bandeja::crear(app.handle())?;
+
+            // Esquinas redondeadas de verdad (ver ventanas::redondear).
+            #[cfg(target_os = "macos")]
+            for ventana in app.webview_windows().values() {
+                ventanas::redondear(ventana);
+            }
             Ok(())
         })
         .on_window_event(|ventana, evento| {
