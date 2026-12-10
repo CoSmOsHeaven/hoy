@@ -4,7 +4,10 @@ import { AnimatePresence, motion, type Variants } from "motion/react-sync";
 import type { Item } from "../core/item";
 import { describirCuando, describirDia, horaLocal } from "../core/formato";
 import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "../core/vistas";
+import { teclasDeAtajo } from "../core/atajos";
+import { OPCIONES_POR_DEFECTO } from "../core/opciones";
 import { repo } from "../data/repo";
+import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "bandeja" | "proximos";
@@ -38,6 +41,7 @@ export default function Panel() {
   const [seleccion, setSeleccion] = useState(0);
   const [ahora, setAhora] = useState(() => new Date());
   const [error, setError] = useState<string | null>(null);
+  const [atajo, setAtajo] = useState(OPCIONES_POR_DEFECTO.atajo);
   const temporizadores = useRef(new Map<string, number>());
   const filas = useRef(new Map<string, HTMLLIElement>());
 
@@ -50,15 +54,21 @@ export default function Panel() {
       },
       (e) => setError(String(e)),
     );
+    repo.opciones.leer().then((o) => setAtajo(o.atajo), () => {});
   }, []);
 
   // Recarga al arrancar, al abrir el panel y cuando cambian los datos (p. ej. una captura).
   const apertura = useApertura(cargar);
   useEffect(() => {
     cargar();
-    const suscripcion = repo.items.alCambiar(cargar);
+    const suscripciones = [
+      repo.items.alCambiar(cargar),
+      repo.opciones.alCambiar(cargar),
+      // El panel está siempre cargado (aunque oculto): aplica las acciones de los avisos.
+      escucharAccionesDeAvisos(),
+    ];
     return () => {
-      suscripcion.then((dejar) => dejar());
+      suscripciones.forEach((s) => s.then((dejar) => dejar()));
     };
   }, [cargar]);
 
@@ -150,6 +160,12 @@ export default function Panel() {
         case "Escape":
           invoke("cerrar_panel");
           break;
+        case ",":
+          if (e.metaKey) {
+            e.preventDefault();
+            invoke("abrir_opciones");
+          }
+          break;
       }
     }
     window.addEventListener("keydown", alPulsar);
@@ -214,8 +230,10 @@ export default function Panel() {
                 <p className="vacio-titular">{titularVacio}</p>
                 <p>{textoVacio}</p>
                 <p className="vacio-atajo">
-                  <kbd>⌥</kbd>
-                  <kbd>Space</kbd> para capturar
+                  {teclasDeAtajo(atajo).map((tecla) => (
+                    <kbd key={tecla}>{tecla}</kbd>
+                  ))}{" "}
+                  para capturar
                 </p>
               </motion.div>
             ) : (

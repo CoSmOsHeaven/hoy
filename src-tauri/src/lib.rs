@@ -2,6 +2,7 @@ mod avisos;
 mod bandeja;
 mod basedatos;
 mod captura;
+mod opciones;
 mod programador;
 mod ventanas;
 
@@ -16,6 +17,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             captura::cerrar_captura,
+            captura::cambiar_atajo,
+            opciones::abrir_opciones,
+            opciones::cerrar_opciones,
             bandeja::cerrar_panel
         ])
         .setup(|app| {
@@ -24,6 +28,8 @@ pub fn run() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             app.manage(bandeja::CierrePorFoco::default());
+            app.manage(captura::AtajoActual::default());
+            captura::registrar_atajo(app.handle(), basedatos::leer_ajuste(app.handle(), "atajo"));
             bandeja::crear(app.handle())?;
             avisos::registrar(app.handle())?;
             programador::arrancar(app.handle())?;
@@ -45,6 +51,13 @@ pub fn run() {
                     bandeja::VENTANA_PANEL => bandeja::al_perder_foco(ventana),
                     _ => {}
                 }
+            }
+            // El botón rojo de Opciones la oculta en vez de destruirla.
+            if let WindowEvent::CloseRequested { api, .. } = evento
+                && ventana.label() == opciones::VENTANA_OPCIONES
+            {
+                api.prevent_close();
+                opciones::cerrar(ventana.app_handle());
             }
         })
         .run(tauri::generate_context!())

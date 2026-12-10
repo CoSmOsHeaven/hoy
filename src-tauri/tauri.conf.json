@@ -54,6 +54,28 @@
           "state": "active",
           "radius": 16
         }
+      },
+      {
+        "label": "opciones",
+        "title": "Opciones",
+        "url": "index.html",
+        "width": 440,
+        "height": 400,
+        "center": true,
+        "visible": false,
+        "resizable": false,
+        "minimizable": false,
+        "maximizable": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "liquidGlassRegular"
+          ],
+          "state": "active",
+          "radius": 16
+        }
       }
     ],
     "security": {

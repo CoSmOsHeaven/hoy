@@ -5,7 +5,10 @@
 //! gracias a `plugins.sql.preload` en tauri.conf.json, y en ese momento se
 //! aplican las migraciones pendientes (sqlx las apunta en `_sqlx_migrations`).
 
-use tauri::{Runtime, plugin::TauriPlugin};
+use std::path::PathBuf;
+
+use sqlx::{ConnectOptions, sqlite::SqliteConnectOptions};
+use tauri::{AppHandle, Manager, Runtime, plugin::TauriPlugin};
 use tauri_plugin_sql::{Migration, MigrationKind, PluginConfig};
 
 /// Debe coincidir con `plugins.sql.preload` y con src/data/repo.ts.
@@ -38,4 +41,27 @@ pub fn plugin_sql<R: Runtime>() -> TauriPlugin<R, Option<PluginConfig>> {
     tauri_plugin_sql::Builder::default()
         .add_migrations(URL_BD, migraciones())
         .build()
+}
+
+/// Ruta del fichero: el plugin SQL lo guarda en la carpeta de configuración de la app.
+pub fn ruta<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_config_dir()?.join("hoy.db"))
+}
+
+/// Lee un valor de la tabla settings al arrancar (bloquea: solo para el setup).
+pub fn leer_ajuste<R: Runtime>(app: &AppHandle<R>, clave: &str) -> Option<String> {
+    let ruta = ruta(app).ok()?;
+    tauri::async_runtime::block_on(async {
+        let mut conexion = SqliteConnectOptions::new()
+            .filename(&ruta)
+            .read_only(true)
+            .connect()
+            .await
+            .ok()?;
+        sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
+            .bind(clave)
+            .fetch_optional(&mut conexion)
+            .await
+            .ok()?
+    })
 }

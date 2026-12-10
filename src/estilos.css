@@ -435,6 +435,126 @@ kbd {
   color: var(--acento);
 }
 
+/* ───────── Opciones ───────── */
+
+.opciones {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Deja sitio a los botones de la ventana (barra de título superpuesta). */
+  padding: 0 24px 16px;
+}
+
+.opciones-cabecera {
+  padding: 40px 0 8px;
+}
+
+.opciones-cabecera h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.opciones-lista {
+  display: flex;
+  flex-direction: column;
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.opcion:last-child {
+  border-bottom: 0;
+}
+
+.opcion-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.opcion-titulo {
+  font-weight: 600;
+}
+
+.opcion-ayuda {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--suave);
+}
+
+.opcion-control {
+  flex: none;
+}
+
+.opcion-control input {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--relleno-fuerte);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.opcion-control input:focus {
+  box-shadow: 0 0 0 2px var(--acento-suave);
+}
+
+.opciones-minutos {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--suave);
+}
+
+.opciones-minutos input {
+  width: 56px;
+  text-align: right;
+}
+
+.grabador {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 96px;
+  min-height: 30px;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--relleno-fuerte);
+}
+
+.grabador.grabando {
+  box-shadow: 0 0 0 2px var(--acento);
+  color: var(--acento);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.opciones-estado {
+  margin-top: auto;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.opciones-estado .ok {
+  color: var(--hecho);
+}
+
+.opciones-estado .error {
+  color: var(--rojo);
+}
+
 /* Si el sistema pide reducir movimiento, fuera también las transiciones de CSS. */
 @media (prefers-reduced-motion: reduce) {
   * {

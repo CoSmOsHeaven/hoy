@@ -7,13 +7,18 @@ import Database from "@tauri-apps/plugin-sql";
 import { aIsoUtc } from "../core/fechas";
 import { nuevoId } from "../core/ids";
 import type { Item, NuevoItem } from "../core/item";
+import { ajustesDesdeOpciones, opcionesDesdeAjustes, type Opciones } from "../core/opciones";
+import { aManana, posponer } from "../core/posponer";
 import { filaAItem, valorASql } from "./filas";
 
 /** Debe coincidir con URL_BD en src-tauri/src/basedatos.rs. */
 const URL_BD = "sqlite:hoy.db";
 
-/** Evento que se emite a todas las ventanas tras cualquier escritura. */
+/** Evento que se emite a todas las ventanas (y a Rust) tras cualquier escritura en items. */
 const EVENTO_CAMBIOS = "items-cambiados";
+
+/** Ídem para las opciones. Rust lo escucha para releerlas (src-tauri/src/programador.rs). */
+const EVENTO_OPCIONES = "opciones-cambiadas";
 
 let conexion: Promise<Database> | undefined;
 function bd(): Promise<Database> {
@@ -32,7 +37,10 @@ function marcadores(n: number, desde = 1): string[] {
 }
 
 /** Cambia campos de un elemento y actualiza updated_at (la sincronización se guiará por él). */
-function actualizar(id: string, campos: Partial<Pick<Item, "completed_at" | "deleted_at">>) {
+function actualizar(
+  id: string,
+  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at">>,
+) {
   const columnas = Object.keys(campos) as (keyof typeof campos)[];
   const [pUpdated, pId, ...pCampos] = marcadores(columnas.length + 2);
   const asignaciones = columnas.map((c, i) => `${c} = ${pCampos[i]}`).join(", ");
@@ -78,7 +86,21 @@ export const repo = {
       return item;
     },
 
+    async obtener(id: string): Promise<Item | null> {
+      const filas = await (await bd()).select<Record<string, unknown>[]>("SELECT * FROM items WHERE id = $1", [id]);
+      return filas[0] ? filaAItem(filas[0]) : null;
+    },
+
     completar: (id: string) => actualizar(id, { completed_at: aIsoUtc(new Date()) }),
+
+    /** +N min: vuelve a avisar dentro de N minutos sin cambiar su fecha. */
+    posponer: (id: string, minutos: number) => actualizar(id, posponer(new Date(), minutos)),
+
+    /** Pasa a mañana a la misma hora. */
+    async aManana(id: string): Promise<void> {
+      const item = await repo.items.obtener(id);
+      if (item) await actualizar(id, aManana(item, new Date()));
+    },
 
     /** Deshace "completar". */
     reabrir: (id: string) => actualizar(id, { completed_at: null }),
@@ -97,6 +119,28 @@ export const repo = {
     /** Avisa cuando cambian los datos, desde cualquier ventana. Devuelve cómo dejar de escuchar. */
     alCambiar(callback: () => void): Promise<UnlistenFn> {
       return listen(EVENTO_CAMBIOS, callback);
+    },
+  },
+
+  opciones: {
+    async leer(): Promise<Opciones> {
+      const filas = await (await bd()).select<{ key: string; value: string }[]>("SELECT key, value FROM settings");
+      return opcionesDesdeAjustes(Object.fromEntries(filas.map((f) => [f.key, f.value])));
+    },
+
+    async guardar(opciones: Opciones): Promise<void> {
+      const conexion = await bd();
+      for (const [clave, valor] of Object.entries(ajustesDesdeOpciones(opciones))) {
+        await conexion.execute(
+          "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          [clave, valor],
+        );
+      }
+      await emit(EVENTO_OPCIONES);
+    },
+
+    alCambiar(callback: () => void): Promise<UnlistenFn> {
+      return listen(EVENTO_OPCIONES, callback);
     },
   },
 };

@@ -1,24 +1,28 @@
 //! Atajo global y ventana de captura.
 
+use std::sync::Mutex;
+
 use tauri::{AppHandle, Manager, Runtime, plugin::TauriPlugin};
-use tauri_plugin_global_shortcut::{Builder, ShortcutState};
+use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt, Shortcut, ShortcutState};
 
 use crate::ventanas;
 
 pub const VENTANA_CAPTURA: &str = "captura";
 
-/// Atajo que abre y cierra la captura. Cámbialo aquí.
+/// Atajo por defecto para abrir y cerrar la captura; se cambia en Opciones (clave "atajo").
 /// ⌥Space: el más cómodo. Ojo: lo suelen coger Raycast, Alfred, ChatGPT o la terminal
 /// rápida de Ghostty. Descartados: ⌘⇧N (Finder, "Nueva carpeta"), ⌃⌥Space (macOS, cambiar
 /// de idioma del teclado) y ⌃Space (autocompletado en VS Code y JetBrains).
 /// Formato: modificadores (Cmd, Ctrl, Alt, Shift, CmdOrCtrl) + tecla, separados por "+".
-pub const ATAJO_CAPTURA: &str = "Alt+Space";
+pub const ATAJO_POR_DEFECTO: &str = "Alt+Space";
 
-/// Plugin de atajos globales con el atajo de captura ya registrado.
+/// Atajo registrado ahora mismo (estado de la app), para poder cambiarlo.
+#[derive(Default)]
+pub struct AtajoActual(Mutex<Option<Shortcut>>);
+
+/// Plugin de atajos globales. El atajo se registra después, con el de las opciones.
 pub fn plugin_atajos<R: Runtime>() -> TauriPlugin<R> {
     Builder::new()
-        .with_shortcuts([ATAJO_CAPTURA])
-        .expect("ATAJO_CAPTURA no es un atajo válido")
         .with_handler(|app, _atajo, evento| {
             if evento.state() == ShortcutState::Pressed {
                 alternar(app);
@@ -36,6 +40,52 @@ fn alternar<R: Runtime>(app: &AppHandle<R>) {
     } else {
         let _ = ventana.center();
         ventanas::mostrar(&ventana);
+    }
+}
+
+/// Registra el atajo guardado en las opciones o, si no hay o no vale, el de por defecto.
+pub fn registrar_atajo<R: Runtime>(app: &AppHandle<R>, guardado: Option<String>) {
+    let atajo = guardado
+        .and_then(|a| a.parse::<Shortcut>().ok())
+        .unwrap_or_else(|| {
+            ATAJO_POR_DEFECTO
+                .parse()
+                .expect("ATAJO_POR_DEFECTO es válido")
+        });
+    match app.global_shortcut().register(atajo) {
+        Ok(()) => *app.state::<AtajoActual>().0.lock().unwrap() = Some(atajo),
+        Err(e) => eprintln!("[captura] no se pudo registrar el atajo {atajo}: {e}"),
+    }
+}
+
+/// Cambia el atajo (desde Opciones). Si el nuevo no se puede registrar, deja el anterior.
+#[tauri::command]
+pub fn cambiar_atajo<R: Runtime>(app: AppHandle<R>, atajo: String) -> Result<(), String> {
+    let nuevo: Shortcut = atajo
+        .parse()
+        .map_err(|e| format!("«{atajo}» no es un atajo válido: {e}"))?;
+    let estado = app.state::<AtajoActual>();
+    let mut actual = estado.0.lock().unwrap();
+    if *actual == Some(nuevo) {
+        return Ok(());
+    }
+    let atajos = app.global_shortcut();
+    if let Some(anterior) = *actual {
+        let _ = atajos.unregister(anterior);
+    }
+    match atajos.register(nuevo) {
+        Ok(()) => {
+            *actual = Some(nuevo);
+            Ok(())
+        }
+        Err(e) => {
+            if let Some(anterior) = *actual {
+                let _ = atajos.register(anterior);
+            }
+            Err(format!(
+                "No se pudo usar «{atajo}»: {e}. Puede que otra app lo tenga cogido."
+            ))
+        }
     }
 }
 

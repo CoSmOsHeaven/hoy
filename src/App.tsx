@@ -1,12 +1,14 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MotionConfig } from "motion/react-sync";
 import Captura from "./ventanas/Captura";
+import Opciones from "./ventanas/Opciones";
 import Panel from "./ventanas/Panel";
 
 // Todas las ventanas cargan el mismo index.html; cada una pinta lo suyo según su label.
 const vistas: Record<string, () => React.JSX.Element> = {
   panel: Panel,
   captura: Captura,
+  opciones: Opciones,
 };
 
 export default function App() {
