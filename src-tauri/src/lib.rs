@@ -1,3 +1,4 @@
+mod arranque;
 mod avisos;
 mod bandeja;
 mod basedatos;
@@ -16,6 +17,11 @@ pub fn run() {
         .plugin(basedatos::plugin_sql())
         .plugin(captura::plugin_atajos())
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name("Halo")
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             captura::cerrar_captura,
             captura::cambiar_atajo,
@@ -36,6 +42,7 @@ pub fn run() {
             bandeja::crear(app.handle())?;
             avisos::registrar(app.handle())?;
             programador::arrancar(app.handle())?;
+            arranque::por_defecto(app.handle());
 
             // Esquinas redondeadas de verdad (ver ventanas::redondear).
             #[cfg(target_os = "macos")]

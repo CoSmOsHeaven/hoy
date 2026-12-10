@@ -168,5 +168,16 @@ export const repo = {
     alCambiar(callback: () => void): Promise<UnlistenFn> {
       return listen(EVENTO_OPCIONES, callback);
     },
+
+    /**
+     * Recuerda que el arranque al iniciar sesión ya se eligió, para que Rust no lo vuelva
+     * a activar por defecto (src-tauri/src/arranque.rs). El estado real lo lleva macOS.
+     */
+    async recordarArranque(activo: boolean): Promise<void> {
+      await (await bd()).execute(
+        "INSERT INTO settings (key, value) VALUES ('arranque_auto', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [activo ? "1" : "0"],
+      );
+    },
   },
 };

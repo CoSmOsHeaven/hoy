@@ -48,6 +48,25 @@ pub fn ruta<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
     Ok(app.path().app_config_dir()?.join("hoy.db"))
 }
 
+/// Guarda un valor en la tabla settings (bloquea: solo para el setup). Si falla
+/// (la primera vez la tabla puede no existir aún), no pasa nada: se reintenta al arrancar otra vez.
+#[cfg_attr(debug_assertions, allow(dead_code))]
+pub fn escribir_ajuste<R: Runtime>(app: &AppHandle<R>, clave: &str, valor: &str) {
+    let Ok(ruta) = ruta(app) else { return };
+    tauri::async_runtime::block_on(async {
+        let Ok(mut conexion) = SqliteConnectOptions::new().filename(&ruta).connect().await else {
+            return;
+        };
+        let _ = sqlx::query(
+            "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        )
+        .bind(clave)
+        .bind(valor)
+        .execute(&mut conexion)
+        .await;
+    });
+}
+
 /// Lee un valor de la tabla settings al arrancar (bloquea: solo para el setup).
 pub fn leer_ajuste<R: Runtime>(app: &AppHandle<R>, clave: &str) -> Option<String> {
     let ruta = ruta(app).ok()?;

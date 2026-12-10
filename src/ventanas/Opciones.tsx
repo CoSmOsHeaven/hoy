@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react-sync";
 import { atajoDesdePulsacion, teclasDeAtajo } from "../core/atajos";
@@ -12,10 +13,14 @@ export default function Opciones() {
   const [opciones, setOpciones] = useState<TipoOpciones>(OPCIONES_POR_DEFECTO);
   const [estado, setEstado] = useState<Estado>(null);
   const [grabando, setGrabando] = useState(false);
+  const [arranque, setArranque] = useState<boolean | null>(null);
 
   // Se releen cada vez que se abre la ventana.
   useEffect(() => {
-    const cargar = () => repo.opciones.leer().then(setOpciones, () => {});
+    const cargar = () => {
+      repo.opciones.leer().then(setOpciones, () => {});
+      isEnabled().then(setArranque, () => setArranque(null));
+    };
     cargar();
     const dejar = getCurrentWindow().onFocusChanged(({ payload: enfocada }) => {
       if (enfocada) {
@@ -59,6 +64,17 @@ export default function Opciones() {
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
   }, [grabando, opciones, guardar]);
+
+  const cambiarArranque = async (activo: boolean) => {
+    try {
+      await (activo ? enable() : disable());
+      await repo.opciones.recordarArranque(activo);
+      setArranque(activo);
+      setEstado({ tipo: "guardado" });
+    } catch (e) {
+      setEstado({ tipo: "error", texto: String(e) });
+    }
+  };
 
   const cambiarHora = (campo: "horaSinHora" | "horaManana" | "horaTarde") => (texto: string) => {
     const hora = leerHora(texto);
@@ -125,6 +141,18 @@ export default function Opciones() {
             ) : (
               teclasDeAtajo(opciones.atajo).map((tecla) => <kbd key={tecla}>{tecla}</kbd>)
             )}
+          </button>
+        </Opcion>
+
+        <Opcion titulo="Abrir al iniciar sesión" ayuda="Halo arranca sola al encender el Mac.">
+          <button
+            role="switch"
+            aria-checked={arranque === true}
+            className={arranque ? "interruptor activo" : "interruptor"}
+            disabled={arranque === null}
+            onClick={() => cambiarArranque(!arranque)}
+          >
+            <motion.span layout className="interruptor-bola" transition={{ type: "spring", stiffness: 600, damping: 35 }} />
           </button>
         </Opcion>
       </section>
