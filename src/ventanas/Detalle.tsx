@@ -17,7 +17,15 @@ const MS_AUTOGUARDADO = 500;
  * Detalle de un elemento dentro del panel: título y notas en Markdown.
  * Las notas se ven con formato; un clic (o Enter) las edita, y Esc vuelve a verlas.
  */
-export default function Detalle({ item, ahora, alCerrar }: { item: Item; ahora: Date; alCerrar: () => void }) {
+interface Props {
+  item: Item;
+  ahora: Date;
+  alCerrar: () => void;
+  /** Tab/⇧Tab (paso 1/-1) o ⌘1–4 (índice): cambian de pestaña, como en la lista. */
+  alCambiarPestaña: (cambio: { paso: number } | { indice: number }) => void;
+}
+
+export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Props) {
   const [titulo, setTitulo] = useState(item.title);
   const [notas, setNotas] = useState(item.notes ?? "");
   const [editando, setEditando] = useState(!item.notes);
@@ -54,7 +62,13 @@ export default function Detalle({ item, ahora, alCerrar }: { item: Item; ahora: 
 
   function alPulsar(e: React.KeyboardEvent) {
     e.stopPropagation();
-    if (e.key === "Escape") {
+    if (e.key === "Tab" && !e.metaKey) {
+      e.preventDefault();
+      alCambiarPestaña({ paso: e.shiftKey ? -1 : 1 });
+    } else if (e.metaKey && ["1", "2", "3", "4"].includes(e.key)) {
+      e.preventDefault();
+      alCambiarPestaña({ indice: Number(e.key) - 1 });
+    } else if (e.key === "Escape") {
       e.preventDefault();
       const enNotas = document.activeElement === refNotas.current;
       if (enNotas && limpiarNotas(notas)) setEditando(false);

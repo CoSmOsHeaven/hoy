@@ -339,7 +339,19 @@ export default function Panel() {
       <div className="contenido">
         <AnimatePresence mode="wait" initial={false} custom={sentido}>
           {enDetalle ? (
-            <Detalle key={"detalle-" + enDetalle.id} item={enDetalle} ahora={ahora} alCerrar={cerrarDetalle} />
+            <Detalle
+              key={"detalle-" + enDetalle.id}
+              item={enDetalle}
+              ahora={ahora}
+              alCerrar={cerrarDetalle}
+              alCambiarPestaña={(cambio) =>
+                irA(
+                  "paso" in cambio
+                    ? VISTAS[(indiceDe(vista) + cambio.paso + VISTAS.length) % VISTAS.length].id
+                    : VISTAS[cambio.indice].id,
+                )
+              }
+            />
           ) : (
             <motion.div
               key={vista}
