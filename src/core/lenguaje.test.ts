@@ -16,7 +16,7 @@ describe("ejemplos de docs/producto.md (criterio de terminado de H2)", () => {
     ["viernes 17:30 dentista !", { title: "Dentista", due_at: madrid("2026-12-11T17:30:00"), has_time: true, important: true }],
     ["en 20 min sacar la ropa", { title: "Sacar la ropa", due_at: madrid("2026-12-10T12:20:00"), has_time: true }],
     // H2 solo fija la primera ocurrencia; la RRULE llega en H5.
-    ["cada lunes 9:00 reunión de equipo", { title: "Reunión de equipo", due_at: madrid("2026-12-14T09:00:00"), has_time: true, repite: true }],
+    ["cada lunes 9:00 reunión de equipo", { title: "Reunión de equipo", due_at: madrid("2026-12-14T09:00:00"), has_time: true, rrule: "FREQ=WEEKLY;BYDAY=MO" }],
     ["esta tarde revisar PR", { title: "Revisar PR", due_at: madrid("2026-12-10T16:00:00"), has_time: true }],
     ["mañana 10:00 llamar a Pepe !", { title: "Llamar a Pepe", due_at: madrid("2026-12-11T10:00:00"), has_time: true, important: true }],
   ])("%s", (entrada, esperado) => {
@@ -108,5 +108,42 @@ describe("lo que no es una fecha", () => {
 
   it("si solo hay fecha, el título es el texto entero", () => {
     expect(interpretar("mañana", ahora).title).toBe("Mañana");
+  });
+});
+
+describe("repetición", () => {
+  // Jueves 10 dic 2026, 12:00.
+  it.each<[string, string, string, boolean, string]>([
+    ["cada día comprar pan", "FREQ=DAILY", "2026-12-10T00:00:00", false, "Comprar pan"],
+    ["todos los días a las 8 pastilla", "FREQ=DAILY", "2026-12-11T08:00:00", true, "Pastilla"],
+    ["tomar vitaminas a diario", "FREQ=DAILY", "2026-12-10T00:00:00", false, "Tomar vitaminas"],
+    ["cada lunes 9:00 reunión de equipo", "FREQ=WEEKLY;BYDAY=MO", "2026-12-14T09:00:00", true, "Reunión de equipo"],
+    ["todos los martes yoga", "FREQ=WEEKLY;BYDAY=TU", "2026-12-15T00:00:00", false, "Yoga"],
+    ["cada lunes y jueves a las 19 gimnasio", "FREQ=WEEKLY;BYDAY=MO,TH", "2026-12-10T19:00:00", true, "Gimnasio"],
+    ["regar cada lunes, miércoles y sábado", "FREQ=WEEKLY;BYDAY=MO,WE,SA", "2026-12-12T00:00:00", false, "Regar"],
+    ["entre semana a las 7:30 correr", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-12-11T07:30:00", true, "Correr"],
+    ["de lunes a viernes fichar", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-12-10T00:00:00", false, "Fichar"],
+    ["cada fin de semana limpiar", "FREQ=WEEKLY;BYDAY=SA,SU", "2026-12-12T00:00:00", false, "Limpiar"],
+    ["cada semana el viernes compra", "FREQ=WEEKLY;BYDAY=FR", "2026-12-11T00:00:00", false, "Compra"],
+    ["cada semana sacar la basura", "FREQ=WEEKLY;BYDAY=TH", "2026-12-10T00:00:00", false, "Sacar la basura"],
+    ["pagar el alquiler el 1 de cada mes", "FREQ=MONTHLY;BYMONTHDAY=1", "2027-01-01T00:00:00", false, "Pagar el alquiler"],
+    ["cada mes el día 15 a las 10 factura", "FREQ=MONTHLY;BYMONTHDAY=15", "2026-12-15T10:00:00", true, "Factura"],
+    ["revisar cuentas cada mes", "FREQ=MONTHLY;BYMONTHDAY=10", "2026-12-10T00:00:00", false, "Revisar cuentas"],
+  ])("%s", (texto, rrule, primera, has_time, title) => {
+    expect(interpretar(texto, ahora)).toMatchObject({ rrule, due_at: madrid(primera), has_time, title });
+  });
+
+  it("lo que no se repite no lleva regla", () => {
+    expect(interpretar("mañana 10:00 llamar a Pepe", ahora).rrule).toBeNull();
+    expect(interpretar("el lunes dentista", ahora).rrule).toBeNull();
+    expect(interpretar("comprar pan", ahora).rrule).toBeNull();
+  });
+
+  it("'cada día 9:00' es diaria a las 9, no mensual", () => {
+    expect(interpretar("cada día 9:00 meditar", ahora)).toMatchObject({ rrule: "FREQ=DAILY", has_time: true });
+  });
+
+  it("'!' y repetición juntos", () => {
+    expect(interpretar("cada lunes 9:00 reunión !", ahora)).toMatchObject({ rrule: "FREQ=WEEKLY;BYDAY=MO", important: true, title: "Reunión" });
   });
 });

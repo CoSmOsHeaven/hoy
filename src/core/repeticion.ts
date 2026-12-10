@@ -117,7 +117,7 @@ export function describirRepeticion(regla: Regla): string {
       if (clave === "SA,SU") return "Fines de semana";
       if (dias.length === 7) return "Cada día";
       const nombres = dias.map((d) => NOMBRES[d]);
-      const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
+      const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}` : nombres[0];
       return `Cada ${lista}`;
     }
   }
