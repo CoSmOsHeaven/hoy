@@ -92,12 +92,19 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
   },
   "plugins": {
     "sql": {
       "preload": [
         "sqlite:hoy.db"
+      ]
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdGNDlGQzBBOEE3MkQ2ODUKUldTRjFuS0tDdnhKZi9VNGVCbVdCTVlYMWladDQ2L1RwUFBNalFoKzVCU25CZlNmdjRHSFRHVU0K",
+      "endpoints": [
+        "https://github.com/CoSmOsHeaven/hoy/releases/latest/download/latest.json"
       ]
     }
   }

@@ -11,6 +11,7 @@ use tauri::{
 
 use tauri_plugin_positioner::{Position, WindowExt};
 
+use crate::actualizaciones;
 use crate::icono::{self, EstadoDelDia};
 use crate::ventanas;
 
@@ -33,11 +34,19 @@ pub fn al_perder_foco<R: Runtime>(panel: &tauri::Window<R>) {
 }
 
 /// Crea el icono de la bandeja. Clic izquierdo: abre o cierra el panel.
-/// Clic derecho: menú con "Salir" (sin Dock, es la única forma de cerrar la app).
+/// Clic derecho: menú con Opciones, actualizaciones y "Salir" (sin Dock, es la única forma de cerrar la app).
 pub fn crear(app: &AppHandle) -> tauri::Result<()> {
     let opciones = MenuItem::with_id(app, "opciones", "Opciones…", true, Some("CmdOrCtrl+,"))?;
+    let actualizar = MenuItem::with_id(
+        app,
+        actualizaciones::ID_MENU,
+        actualizaciones::TEXTO_BUSCAR,
+        true,
+        None::<&str>,
+    )?;
     let salir = MenuItem::with_id(app, "salir", "Salir de Halo", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&opciones, &salir])?;
+    let menu = Menu::with_items(app, &[&opciones, &actualizar, &salir])?;
+    app.manage(actualizaciones::Actualizaciones::new(actualizar));
 
     TrayIconBuilder::with_id("principal")
         // "Template": macOS lo tiñe según el modo claro u oscuro.
@@ -47,6 +56,7 @@ pub fn crear(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "opciones" => crate::opciones::abrir(app),
+            actualizaciones::ID_MENU => actualizaciones::al_pulsar(app),
             "salir" => app.exit(0),
             _ => {}
         })

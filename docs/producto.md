@@ -45,7 +45,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 - **Sincronización** con backend propio (Supabase), con cuenta y login.
 - **App móvil** (iOS/Android).
-- **Despliegue y distribución**: firma, notarización, actualizaciones automáticas.
+- **Despliegue y distribución**: firma y notarización de Apple. (Las actualizaciones automáticas ya están: se adelantaron tras H6.)
 - **Notas sueltas o diario**, sin tarea asociada.
 - **Repeticiones complejas**: "cada 2 semanas", "el último viernes del mes".
 - **IA para el parser** de fechas, como plan B de chrono.
@@ -191,7 +191,7 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 ## Fases posteriores
 
 1. **Sincronización (Supabase).** Esquema Postgres espejo del local, login de un solo usuario y una cola de cambios en la capa `repo`. Gana el cambio más reciente por `updated_at`; los borrados viajan como `deleted_at`.
-2. **Despliegue.** Firma y notarización de Apple, y actualizaciones automáticas con el updater de Tauri.
+2. **Despliegue.** Firma y notarización de Apple, para que macOS abra la app sin avisos. Las actualizaciones automáticas ya funcionan: el updater de Tauri consulta un `latest.json` en GitHub Releases y solo instala lo firmado con la clave propia (`scripts/publicar.sh`).
 3. **Móvil.** Tauri 2 para iOS/Android, reutilizando parser, orden y repetición.
 
 ## Riesgos y preguntas abiertas

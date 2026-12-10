@@ -1,3 +1,4 @@
+mod actualizaciones;
 mod arranque;
 mod avisos;
 mod bandeja;
@@ -18,6 +19,7 @@ pub fn run() {
         .plugin(captura::plugin_atajos())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .app_name("Halo")
@@ -46,6 +48,7 @@ pub fn run() {
             avisos::registrar(app.handle())?;
             programador::arrancar(app.handle())?;
             arranque::por_defecto(app.handle());
+            actualizaciones::arrancar(app.handle());
 
             // Esquinas redondeadas de verdad (ver ventanas::redondear).
             #[cfg(target_os = "macos")]

@@ -50,7 +50,24 @@ npm run typecheck   # TypeScript de la app, la config y los tests
   - Tab/⇧Tab o ⌘1–3 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
 - **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.
 - **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Opciones. En desarrollo no se toca.
-- **Salir:** clic derecho en el icono de la barra → Salir de Hoy.
+- **Salir:** clic derecho en el icono de la barra → Salir de Halo.
+
+## Instalar y actualizar
+
+- **Instalar:** descarga [Halo.dmg](https://github.com/CoSmOsHeaven/hoy/releases/latest/download/Halo.dmg) y arrastra Halo a Aplicaciones. Solo para Mac con chip de Apple.
+- **Primera vez:** la app no está firmada por Apple y macOS la bloquea. Intenta abrirla una vez y ve a Ajustes del Sistema → Privacidad y seguridad → "Abrir igualmente". O desde Terminal: `xattr -dr com.apple.quarantine /Applications/Halo.app`.
+- **Actualizaciones:** la app las busca al rato de arrancar y cada 6 horas (o a mano: clic derecho en el icono → Buscar actualizaciones…). Si hay una nueva, avisa y el menú ofrece "Instalar Halo X y reiniciar".
+
+## Publicar una versión
+
+```sh
+scripts/publicar.sh 0.3.0 "Qué trae esta versión"
+```
+
+Desde `main` y sin cambios pendientes. Sube la versión, pasa los tests, compila, firma la actualización, crea el `.dmg` y el `latest.json`, hace commit y tag, y publica la release en GitHub. Las apps instaladas la verán en su próxima consulta.
+
+- **La clave privada** está en `~/.tauri/halo.key` (la pública, en `tauri.conf.json`). No está en el repo: guárdala también en un sitio seguro. Sin ella, las apps instaladas no aceptan actualizaciones y habría que reinstalar a mano.
+- **`npm run tauri build` a mano** necesita la clave, porque también genera la actualización firmada: `TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/halo.key)" npm run tauri build`.
 
 ## Probar el prototipo
 
