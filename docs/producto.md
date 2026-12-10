@@ -29,10 +29,10 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Área | Qué incluye |
 | --- | --- |
 | Captura | Atajo global. Modal tipo Spotlight. Lenguaje natural en español ("mañana 10:00 llamar a Pepe !"). Previsualización de lo entendido antes de Enter. |
-| Prioridad | Una sola marca: importante sí/no, con `!` al escribir. |
+| Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
 | Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora. Lo importante va destacado dentro de cada grupo. |
 | Otras vistas | Bandeja (sin fecha) y Próximos (fechas futuras). |
-| Avisos | Notificación con Hecho, +10 min y Mañana. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Avisos | Notificación con un botón, Hecho; un clic en ella abre el panel para posponer (+10 min, Mañana). Modo insistente opcional por elemento: repite hasta que actúes. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
 | Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
 | Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
@@ -78,9 +78,9 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 ### Aviso
 
-1. A su hora salta la notificación con tres acciones: **Hecho**, **+10 min** y **Mañana**.
+1. A su hora salta la notificación con un botón, **Hecho**. macOS mete en un menú "Opciones" las notificaciones con más de una acción, y responder costaría dos clics; por eso +10 min y Mañana no van en la notificación.
 2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia.
-3. +10 min → se reprograma el aviso; la fecha original no cambia. Mañana → pasa a mañana a la misma hora (decisión provisional, ver preguntas abiertas).
+3. Un clic en la notificación abre el panel con el elemento seleccionado: `P` lo pospone 10 min (se reprograma el aviso; la fecha original no cambia) y `M` lo pasa a mañana a la misma hora (decisión provisional, ver preguntas abiertas).
 4. Si la ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
 
 ## Modelo de datos
@@ -180,7 +180,7 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 | **H1 · Capturar y listar** | Modal de captura (solo texto). Capa `repo`. Panel Hoy/Bandeja. Marcar hecho y borrar. | Usas la app a diario como lista de tareas. |
 | **H2 · Lenguaje natural** | Parser con chrono-node (es) + reglas propias. Previsualización en vivo. Tests unitarios con los ejemplos. | Todos los ejemplos de la tabla de captura pasan sus tests. En "cada lunes 9:00" solo se reconoce la primera ocurrencia (próximo lunes 9:00); la `rrule` llega en H5. |
 | **H3 · Avisos** | Primero, la prueba de las notificaciones con acciones. Luego, el programador de avisos en Rust. Aviso a hora por defecto. | Un recordatorio avisa a su hora con la app en segundo plano. |
-| **H4 · Posponer e insistencia** | Acciones Hecho, +10 min y Mañana. Modo insistente. Pantalla de opciones. | Respondes a un aviso sin abrir la app. |
+| **H4 · Posponer e insistencia** | Hecho en el aviso; +10 min y Mañana desde el panel. Modo insistente (`!!`). Pantalla de opciones con el atajo configurable. | Respondes a un aviso sin abrir la app. |
 | **H5 · Repetición** | Parser de "cada…" a RRULE (H2 ya deja la fecha de la primera ocurrencia). Siguiente ocurrencia al completar. Tests. | "cada lunes 9:00" se crea, avisa y se regenera. |
 | **H6 · Ventana y pulido** | Ventana completa (Bandeja, Próximos, historial). Todos los atajos. Estética final y modo oscuro. Arranque al iniciar sesión. | Cubre todo el alcance de la v1. |
 
@@ -201,5 +201,5 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 
 - [ ] Nombre de la app ("Hoy" es provisional).
 - [x] Atajo por defecto: ⌥Space (configurable en H4).
-- [ ] Intervalo por defecto del modo insistente (propuesta: 5 min).
+- [x] Intervalo por defecto del modo insistente: 5 min (configurable en Opciones).
 - [ ] ¿"Mañana" usa la misma hora o la hora por defecto?

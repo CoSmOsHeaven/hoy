@@ -14,8 +14,8 @@ App de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segun
 | H2 · Lenguaje natural | chrono-node (es) + reglas propias, previsualización, tests | Hecho |
 | H2.5 · Diseño y animaciones | Ventanas de cristal redondeadas, pestañas tipográficas, animaciones con Motion, atajo ⌥Space | Hecho |
 | H3 · Avisos | Notificaciones con acciones y programador en Rust | Hecho |
-| H4 · Posponer e insistencia | +10 min, Mañana, modo insistente, opciones | Siguiente |
-| H5 · Repetición | "cada lunes 9:00" → RRULE | Pendiente |
+| H4 · Posponer e insistencia | Hecho en el aviso, +10 min y Mañana desde el panel, modo insistente (`!!`), opciones | Hecho |
+| H5 · Repetición | "cada lunes 9:00" → RRULE | Siguiente |
 | H6 · Ventana y pulido | Bandeja, Próximos, historial, teclado completo, estética | Pendiente |
 
 Después del MVP local: sincronización (Supabase), despliegue y móvil.
@@ -40,12 +40,12 @@ npm test            # Vitest
 npm run typecheck   # TypeScript de la app, la config y los tests
 ```
 
-- **Atajo de captura:** `⌥Space`. Se cambia en `ATAJO_CAPTURA` (`src-tauri/src/captura.rs`).
+- **Atajo de captura:** `⌥Space` por defecto. Se cambia en Opciones (clic derecho en el icono → Opciones…, o ⌘, en el panel).
 - **Base de datos:** `~/Library/Application Support/com.rzubasti.hoy/hoy.db`. Las migraciones están en `src-tauri/migrations/` y se registran en `src-tauri/src/basedatos.rs`.
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). La hora de "esta tarde" está en `src/core/opciones.ts`.
 - **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Los tests de Rust se pasan con `cargo test` dentro de `src-tauri/`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.
-- **Panel:** pestañas Hoy, Bandeja y Próximos. ↑↓ para moverse, Espacio para hecho, ⌫ para borrar, Tab/⇧Tab para cambiar de vista y Esc para cerrar. En la captura, Enter guarda y cierra, y ⌘Enter guarda y sigue.
+- **Panel:** pestañas Hoy, Bandeja y Próximos. ↑↓ para moverse, Espacio para hecho, P para posponer 10 min, M para pasar a mañana, ⌫ para borrar, Tab/⇧Tab para cambiar de vista, ⌘, para las opciones y Esc para cerrar. En la captura, Enter guarda y cierra, y ⌘Enter guarda y sigue.
 - **Salir:** clic derecho en el icono de la barra → Salir de Hoy.
 
 ## Probar el prototipo
