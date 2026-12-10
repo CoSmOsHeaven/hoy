@@ -68,6 +68,10 @@ pub fn registrar(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
     Ok(())
 }
 
+/// Sonido del aviso: el que tengas elegido en macOS como sonido de alerta.
+/// Sin esto el plugin no pide ninguno y el aviso llega en silencio.
+const SONIDO: &str = "NSUserNotificationDefaultSoundName";
+
 /// Muestra el aviso de un elemento.
 pub fn lanzar<R: Runtime>(app: &AppHandle<R>, item_id: &str, titulo: &str, cuerpo: &str) {
     let resultado = app
@@ -77,6 +81,7 @@ pub fn lanzar<R: Runtime>(app: &AppHandle<R>, item_id: &str, titulo: &str, cuerp
         .title(titulo)
         .body(cuerpo)
         .extra("item_id", item_id)
+        .sound(SONIDO)
         .action_type_id(TIPO_AVISO)
         .show();
     println!("[avisos] aviso de '{titulo}' ({cuerpo}): {resultado:?}");
