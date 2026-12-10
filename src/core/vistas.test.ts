@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "./item";
-import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "./vistas";
+import { diaDeCompletado, esAtrasado, itemsDeBandeja, itemsDeHoy, itemsHechos, itemsProximos } from "./vistas";
 
 // Los tests corren con TZ=Europe/Madrid (vite.config.ts). Hoy = 10 dic 2026, 12:00 en Madrid.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -77,5 +77,25 @@ describe("itemsProximos", () => {
   it("pendientes de mañana en adelante, en orden cronológico", () => {
     const futuraHecha = { ...lunes0900, id: "otra", completed_at: "2026-12-10T10:00:00.000Z" };
     expect(itemsProximos([...todos, futuraHecha], ahora).map((i) => i.title)).toEqual(["mañana", "lunes 9:00"]);
+  });
+});
+
+describe("itemsHechos", () => {
+  const anoche = item({ title: "anoche", completed_at: "2026-12-09T22:30:00.000Z" }); // 23:30 del 9 en Madrid
+  const viejo = item({ title: "hace 40 días", completed_at: "2026-10-31T10:00:00.000Z" });
+  const limite = item({ title: "hace 29 días", completed_at: "2026-11-10T23:00:00.000Z" }); // 11 nov, 00:00 Madrid
+  const borradaHecha = item({ title: "borrada hecha", completed_at: "2026-12-10T09:00:00.000Z", deleted_at: "x" });
+
+  it("lo completado de los últimos 30 días, lo más reciente arriba", () => {
+    expect(itemsHechos([...todos, anoche, viejo, limite, borradaHecha], ahora).map((i) => i.title)).toEqual([
+      "hecha",
+      "anoche",
+      "hace 29 días",
+    ]);
+  });
+
+  it("agrupa por día local", () => {
+    expect(diaDeCompletado(anoche)).toBe("2026-12-09");
+    expect(diaDeCompletado(hecha)).toBe("2026-12-10");
   });
 });

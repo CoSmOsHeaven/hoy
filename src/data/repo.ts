@@ -61,6 +61,15 @@ export const repo = {
       return filas.map(filaAItem);
     },
 
+    /** Completados (no borrados) desde una fecha: el historial de la pestaña Hechas. */
+    async completadosDesde(desde: Date): Promise<Item[]> {
+      const filas = await (await bd()).select<Record<string, unknown>[]>(
+        "SELECT * FROM items WHERE deleted_at IS NULL AND completed_at >= $1 ORDER BY completed_at DESC",
+        [aIsoUtc(desde)],
+      );
+      return filas.map(filaAItem);
+    },
+
     async crear(nuevo: NuevoItem): Promise<Item> {
       const ahora = aIsoUtc(new Date());
       const item: Item = {

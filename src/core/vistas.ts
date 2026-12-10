@@ -54,3 +54,25 @@ export function itemsProximos(items: Item[], ahora: Date): Item[] {
     .filter((i) => pendiente(i) && i.due_at !== null && new Date(i.due_at) >= finDeHoy)
     .sort(porFecha);
 }
+
+/** Días que enseña la pestaña Hechas. Lo anterior sigue en la base de datos. */
+export const DIAS_DE_HISTORIAL = 30;
+
+/** Desde cuándo se enseña lo hecho: medianoche local de hace DIAS_DE_HISTORIAL - 1 días (hoy cuenta). */
+export function inicioDelHistorial(ahora: Date): Date {
+  return new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - (DIAS_DE_HISTORIAL - 1));
+}
+
+/** Vista Hechas: completadas (no borradas) del historial, lo más reciente arriba. */
+export function itemsHechos(items: Item[], ahora: Date): Item[] {
+  const desde = inicioDelHistorial(ahora);
+  return items
+    .filter((i) => vivo(i) && i.completed_at !== null && new Date(i.completed_at) >= desde)
+    .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!));
+}
+
+/** Día local (AAAA-MM-DD) en que se completó: sirve para agrupar la vista Hechas. */
+export function diaDeCompletado(item: Item): string {
+  const d = new Date(item.completed_at!);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

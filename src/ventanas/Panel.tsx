@@ -2,8 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "rea
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion, type Variants } from "motion/react-sync";
 import type { Item } from "../core/item";
-import { describirCuando, describirDia, horaLocal } from "../core/formato";
-import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "../core/vistas";
+import { describirCuando, describirDia, describirDiaPasado, horaLocal } from "../core/formato";
+import {
+  diaDeCompletado,
+  esAtrasado,
+  inicioDelHistorial,
+  itemsDeBandeja,
+  itemsDeHoy,
+  itemsHechos,
+  itemsProximos,
+} from "../core/vistas";
 import { teclasDeAtajo } from "../core/atajos";
 import { OPCIONES_POR_DEFECTO } from "../core/opciones";
 import { deRrule, describirRepeticion } from "../core/repeticion";
@@ -14,13 +22,14 @@ import Amanecer from "./Amanecer";
 import LineaDelDia from "./LineaDelDia";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
-type Vista = "hoy" | "bandeja" | "proximos";
+type Vista = "hoy" | "bandeja" | "proximos" | "hechas";
 
 /** Pestañas en orden (Tab las recorre), con su estado vacío. */
 const VISTAS: { id: Vista; nombre: string; vacia: [string, string] }[] = [
   { id: "hoy", nombre: "Hoy", vacia: ["Día despejado.", "Nada pendiente para hoy."] },
   { id: "bandeja", nombre: "Bandeja", vacia: ["Bandeja a cero.", "Lo que captures sin fecha cae aquí."] },
   { id: "proximos", nombre: "Próximos", vacia: ["Horizonte tranquilo.", "Nada programado para los próximos días."] },
+  { id: "hechas", nombre: "Hechas", vacia: ["Aún nada hecho.", "Lo que completes se queda aquí 30 días."] },
 ];
 
 const indiceDe = (v: Vista) => VISTAS.findIndex((x) => x.id === v);
@@ -44,6 +53,7 @@ export default function Panel() {
   const [vista, setVista] = useState<Vista>("hoy");
   const [sentido, setSentido] = useState(1);
   const [pendientes, setPendientes] = useState<Item[]>([]);
+  const [hechos, setHechos] = useState<Item[]>([]);
   const [completando, setCompletando] = useState<Map<string, Item>>(new Map());
   const [seleccion, setSeleccion] = useState(0);
   const [ahora, setAhora] = useState(() => new Date());
@@ -65,6 +75,7 @@ export default function Panel() {
       },
       (e) => setError(String(e)),
     );
+    repo.items.completadosDesde(inicioDelHistorial(new Date())).then(setHechos, (e) => setError(String(e)));
     repo.opciones.leer().then((o) => setAtajo(o.atajo), () => {});
   }, []);
 
@@ -99,8 +110,9 @@ export default function Panel() {
       hoy: itemsDeHoy(todos, ahora),
       bandeja: itemsDeBandeja(todos),
       proximos: itemsProximos(todos, ahora),
+      hechas: itemsHechos(hechos, ahora),
     };
-  }, [pendientes, completando, ahora]);
+  }, [pendientes, hechos, completando, ahora]);
 
   // Al llegar desde un aviso: busca el elemento en las vistas y lo selecciona.
   useEffect(() => {
@@ -171,6 +183,12 @@ export default function Panel() {
 
   const borrar = useCallback((item: Item) => repo.items.borrar(item.id), []);
 
+  /** En Hechas, Espacio (o el círculo) reabre: vuelve a su sitio entre lo pendiente. */
+  const alternar = useCallback(
+    (item: Item) => (vista === "hechas" ? repo.items.reabrir(item.id) : alternarHecho(item)),
+    [vista, alternarHecho],
+  );
+
   // Teclado: ↑↓ moverse, Espacio hecho, ⌫/Supr borrar, Tab/⇧Tab cambiar de vista, Esc cerrar.
   useEffect(() => {
     function alPulsar(e: KeyboardEvent) {
@@ -185,17 +203,17 @@ export default function Panel() {
           break;
         case " ":
           e.preventDefault();
-          if (seleccionado) alternarHecho(seleccionado);
+          if (seleccionado) alternar(seleccionado);
           break;
         case "p":
         case "P":
           e.preventDefault();
-          if (seleccionado) repo.items.posponer(seleccionado.id, MINUTOS_AL_POSPONER);
+          if (seleccionado && vista !== "hechas") repo.items.posponer(seleccionado.id, MINUTOS_AL_POSPONER);
           break;
         case "m":
         case "M":
           e.preventDefault();
-          if (seleccionado) repo.items.aManana(seleccionado.id);
+          if (seleccionado && vista !== "hechas") repo.items.aManana(seleccionado.id);
           break;
         case "Backspace":
         case "Delete":
@@ -221,7 +239,7 @@ export default function Panel() {
     }
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [lista.length, seleccionado, vista, alternarHecho, borrar, irA]);
+  }, [lista.length, seleccionado, vista, alternar, borrar, irA]);
 
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
 
@@ -257,7 +275,9 @@ export default function Panel() {
               tabIndex={-1}
             >
               <span className="pestaña-nombre">{v.nombre}</span>
-              {visibles[v.id].length > 0 && <span className="cuenta">{visibles[v.id].length}</span>}
+              {v.id !== "hechas" && visibles[v.id].length > 0 && (
+                <span className="cuenta">{visibles[v.id].length}</span>
+              )}
             </motion.button>
           ))}
         </nav>
@@ -295,23 +315,34 @@ export default function Panel() {
             ) : (
               <ul className="lista">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {lista.map((item, i) => (
-                    <Fila
-                      key={item.id}
-                      item={item}
-                      vista={vista}
-                      ahora={ahora}
-                      seleccionada={item === seleccionado}
-                      hecha={completando.has(item.id)}
-                      alSeleccionar={() => setSeleccion(i)}
-                      alAlternarHecho={() => alternarHecho(item)}
-                      alBorrar={() => borrar(item)}
-                      refFila={(el) => {
-                        if (el) filas.current.set(item.id, el);
-                        else filas.current.delete(item.id);
-                      }}
-                    />
-                  ))}
+                  {lista.flatMap((item, i) => {
+                    const fila = (
+                      <Fila
+                        key={item.id}
+                        item={item}
+                        vista={vista}
+                        ahora={ahora}
+                        seleccionada={item === seleccionado}
+                        hecha={vista === "hechas" || completando.has(item.id)}
+                        alSeleccionar={() => setSeleccion(i)}
+                        alAlternarHecho={() => alternar(item)}
+                        alBorrar={() => borrar(item)}
+                        refFila={(el) => {
+                          if (el) filas.current.set(item.id, el);
+                          else filas.current.delete(item.id);
+                        }}
+                      />
+                    );
+                    // Hechas va agrupada por el día en que se completó.
+                    const dia = vista === "hechas" ? diaDeCompletado(item) : null;
+                    if (!dia || (i > 0 && diaDeCompletado(lista[i - 1]) === dia)) return [fila];
+                    return [
+                      <motion.li key={"dia-" + dia} className="grupo" layout="position" exit={{ opacity: 0 }}>
+                        {describirDiaPasado(new Date(item.completed_at!), ahora)}
+                      </motion.li>,
+                      fila,
+                    ];
+                  })}
                 </AnimatePresence>
               </ul>
             )}
@@ -320,15 +351,23 @@ export default function Panel() {
       </div>
 
       <footer className="ayuda">
-        <span>
-          <kbd>Espacio</kbd> hecho
-        </span>
-        <span>
-          <kbd>P</kbd> +10 min
-        </span>
-        <span>
-          <kbd>M</kbd> mañana
-        </span>
+        {vista === "hechas" ? (
+          <span>
+            <kbd>Espacio</kbd> reabrir
+          </span>
+        ) : (
+          <>
+            <span>
+              <kbd>Espacio</kbd> hecho
+            </span>
+            <span>
+              <kbd>P</kbd> +10 min
+            </span>
+            <span>
+              <kbd>M</kbd> mañana
+            </span>
+          </>
+        )}
         <span>
           <kbd>⌫</kbd> borrar
         </span>
@@ -359,7 +398,9 @@ function Fila(props: PropsFila) {
   const clases = ["fila", hecha && "hecha", item.important && "importante"].filter(Boolean).join(" ");
   const regla = item.rrule ? deRrule(item.rrule) : null;
   const etiqueta =
-    item.due_at && vista === "proximos"
+    vista === "hechas" && item.completed_at
+      ? horaLocal(item.completed_at)
+      : item.due_at && vista === "proximos"
       ? describirCuando(item.due_at, item.has_time, ahora)
       : item.has_time && item.due_at
         ? horaLocal(item.due_at)
@@ -409,7 +450,7 @@ function Fila(props: PropsFila) {
         )}
       </span>
       {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
-      {item.snoozed_until && new Date(item.snoozed_until) > ahora && (
+      {!item.completed_at && item.snoozed_until && new Date(item.snoozed_until) > ahora && (
         <span className="etiqueta pospuesta" title="Pospuesto: vuelve a avisar a esta hora">
           ↻ {horaLocal(item.snoozed_until)}
         </span>

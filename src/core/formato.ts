@@ -37,3 +37,11 @@ const formatoCabecera = new Intl.DateTimeFormat("es-ES", { weekday: "long", day:
 export function describirDia(fecha: Date): string {
   return mayuscula(formatoCabecera.format(fecha).replace(".", ""));
 }
+
+/** Cabecera de un día pasado en Hechas: "Hoy", "Ayer", "Lunes, 7 dic". */
+export function describirDiaPasado(fecha: Date, ahora: Date): string {
+  const dias = diasEntre(fecha, ahora);
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  return describirDia(fecha);
+}
