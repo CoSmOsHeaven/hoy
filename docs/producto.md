@@ -173,10 +173,10 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 | --- | --- | --- |
 | **H0 · Esqueleto** | Proyecto Tauri 2 + React/TS. Icono en la barra de menú, sin icono en el Dock. Atajo global que abre una ventana vacía. SQLite con la migración 001. | El atajo abre y cierra el modal desde cualquier app. |
 | **H1 · Capturar y listar** | Modal de captura (solo texto). Capa `repo`. Panel Hoy/Bandeja. Marcar hecho y borrar. | Usas la app a diario como lista de tareas. |
-| **H2 · Lenguaje natural** | Parser con chrono-node (es) + reglas propias. Previsualización en vivo. Tests unitarios con los ejemplos. | Todos los ejemplos de la tabla de captura pasan sus tests. |
+| **H2 · Lenguaje natural** | Parser con chrono-node (es) + reglas propias. Previsualización en vivo. Tests unitarios con los ejemplos. | Todos los ejemplos de la tabla de captura pasan sus tests. En "cada lunes 9:00" solo se reconoce la primera ocurrencia (próximo lunes 9:00); la `rrule` llega en H5. |
 | **H3 · Avisos** | Primero, la prueba de las notificaciones con acciones. Luego, el programador de avisos en Rust. Aviso a hora por defecto. | Un recordatorio avisa a su hora con la app en segundo plano. |
 | **H4 · Posponer e insistencia** | Acciones Hecho, +10 min y Mañana. Modo insistente. Pantalla de opciones. | Respondes a un aviso sin abrir la app. |
-| **H5 · Repetición** | Parser de "cada…" a RRULE. Siguiente ocurrencia al completar. Tests. | "cada lunes 9:00" se crea, avisa y se regenera. |
+| **H5 · Repetición** | Parser de "cada…" a RRULE (H2 ya deja la fecha de la primera ocurrencia). Siguiente ocurrencia al completar. Tests. | "cada lunes 9:00" se crea, avisa y se regenera. |
 | **H6 · Ventana y pulido** | Ventana completa (Bandeja, Próximos, historial). Todos los atajos. Estética final y modo oscuro. Arranque al iniciar sesión. | Cubre todo el alcance de la v1. |
 
 ## Fases posteriores
