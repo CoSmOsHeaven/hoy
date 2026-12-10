@@ -10,6 +10,8 @@ export default defineConfig(() => ({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",
+    // Zona fija para que los tests de fechas no dependan de dónde se ejecuten.
+    env: { TZ: "Europe/Madrid" },
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

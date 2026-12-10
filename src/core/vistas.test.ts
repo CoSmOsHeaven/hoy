@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { Item } from "./item";
+import { esAtrasado, itemsDeBandeja, itemsDeHoy } from "./vistas";
+
+// Los tests corren con TZ=Europe/Madrid (vite.config.ts). Hoy = 10 dic 2026, 12:00 en Madrid.
+const ahora = new Date("2026-12-10T12:00:00+01:00");
+
+let n = 0;
+function item(campos: Partial<Item>): Item {
+  n++;
+  return {
+    id: `id-${n}`,
+    title: `item ${n}`,
+    notes: null,
+    due_at: null,
+    has_time: false,
+    tz: "Europe/Madrid",
+    important: false,
+    insistent: false,
+    rrule: null,
+    snoozed_until: null,
+    completed_at: null,
+    created_at: `2026-12-01T00:00:${String(n).padStart(2, "0")}.000Z`,
+    updated_at: "2026-12-01T00:00:00.000Z",
+    deleted_at: null,
+    ...campos,
+  };
+}
+
+// Medianoche local de Madrid expresada en UTC.
+const ayerSinHora = item({ title: "ayer sin hora", due_at: "2026-12-08T23:00:00.000Z" });
+const ayerConHora = item({ title: "ayer 18:00", due_at: "2026-12-09T17:00:00.000Z", has_time: true });
+const hoySinHora = item({ title: "hoy sin hora", due_at: "2026-12-09T23:00:00.000Z" });
+const hoy0930 = item({ title: "hoy 9:30", due_at: "2026-12-10T08:30:00.000Z", has_time: true });
+const hoy2330 = item({ title: "hoy 23:30", due_at: "2026-12-10T22:30:00.000Z", has_time: true });
+const mananaSinHora = item({ title: "mañana", due_at: "2026-12-10T23:00:00.000Z" });
+const bandejaVieja = item({ title: "bandeja vieja" });
+const bandejaNueva = item({ title: "bandeja nueva" });
+const hecha = item({ title: "hecha", completed_at: "2026-12-10T10:00:00.000Z" });
+const borrada = item({ title: "borrada", deleted_at: "2026-12-10T10:00:00.000Z" });
+const hoyHecha = item({ title: "hoy hecha", due_at: hoy0930.due_at, has_time: true, completed_at: "x" });
+
+const todos = [
+  mananaSinHora, hoySinHora, hoy2330, bandejaNueva, hoy0930, ayerConHora,
+  hecha, ayerSinHora, borrada, bandejaVieja, hoyHecha,
+];
+
+describe("itemsDeHoy", () => {
+  it("ordena atrasadas → con hora → sin hora y deja fuera lo de otros días", () => {
+    expect(itemsDeHoy(todos, ahora).map((i) => i.title)).toEqual([
+      "ayer sin hora",
+      "ayer 18:00",
+      "hoy 9:30",
+      "hoy 23:30",
+      "hoy sin hora",
+    ]);
+  });
+
+  it("una hora de hoy ya pasada no es atrasada", () => {
+    expect(esAtrasado(hoy0930, ahora)).toBe(false);
+    expect(esAtrasado(ayerConHora, ahora)).toBe(true);
+  });
+
+  it("lo completado no cuenta como atrasado", () => {
+    expect(esAtrasado({ ...ayerSinHora, completed_at: "2026-12-10T08:00:00.000Z" }, ahora)).toBe(false);
+  });
+});
+
+describe("itemsDeBandeja", () => {
+  it("solo pendientes sin fecha, lo más reciente arriba", () => {
+    expect(itemsDeBandeja(todos).map((i) => i.title)).toEqual(["bandeja nueva", "bandeja vieja"]);
+  });
+});

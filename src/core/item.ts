@@ -1,0 +1,21 @@
+/** Un elemento: tarea, recordatorio o nota según lo que lleve (ver docs/producto.md). */
+export interface Item {
+  id: string; // UUID v7
+  title: string;
+  notes: string | null;
+  due_at: string | null; // ISO 8601 UTC; null = Bandeja
+  has_time: boolean;
+  tz: string;
+  important: boolean;
+  insistent: boolean;
+  rrule: string | null;
+  snoozed_until: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+/** Lo que se puede indicar al crear un elemento; el resto lo rellena la app. */
+export type NuevoItem = Pick<Item, "title"> &
+  Partial<Pick<Item, "notes" | "due_at" | "has_time" | "important" | "insistent" | "rrule">>;
