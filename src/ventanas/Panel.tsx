@@ -162,7 +162,8 @@ export default function Panel() {
     <motion.main className="panel" variants={ENTRADA_VENTANA} initial="oculta" animate={apertura}>
       <header className="cabecera">
         <p className="fecha">{describirDia(ahora)}</p>
-        <nav className="pestañas">
+        {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
+        <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>
           {VISTAS.map((v) => (
             <button
               key={v.id}
@@ -170,13 +171,8 @@ export default function Panel() {
               onClick={() => irA(v.id)}
               tabIndex={-1}
             >
-              {v.id === vista && (
-                <motion.span layoutId="pestaña-activa" className="pestaña-fondo" transition={MUELLE} />
-              )}
-              <span className="pestaña-texto">
-                {v.nombre}
-                {visibles[v.id].length > 0 && <span className="cuenta">{visibles[v.id].length}</span>}
-              </span>
+              <span className="pestaña-nombre">{v.nombre}</span>
+              {visibles[v.id].length > 0 && <span className="cuenta">{visibles[v.id].length}</span>}
             </button>
           ))}
         </nav>

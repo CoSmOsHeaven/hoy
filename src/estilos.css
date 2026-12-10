@@ -86,56 +86,83 @@ kbd {
 }
 
 .cabecera {
-  padding: 16px 16px 10px;
+  padding: 16px 20px 12px;
 }
 
 .fecha {
-  margin: 0 4px 10px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--suave);
 }
 
-/* Control segmentado: el fondo de la pestaña activa se desliza (layoutId). */
+/* Pestañas como texto: la activa, grande, negrita y subrayada; las demás, pequeñas y grises.
+   Tamaño, grosor y color cambian con transición (la fuente del sistema es variable). */
 .pestañas {
   display: flex;
-  padding: 3px;
-  border-radius: 11px;
-  background: var(--relleno);
+  align-items: baseline;
+  gap: 16px;
+  white-space: nowrap;
 }
 
 .pestaña {
-  position: relative;
-  flex: 1;
-  padding: 5px 0;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--tenue);
+  transition:
+    font-size 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    font-weight 0.28s,
+    color 0.28s;
+}
+
+.pestaña:hover {
   color: var(--suave);
-  white-space: nowrap;
-  transition: color 0.15s;
 }
 
 .pestaña.activa {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
   color: var(--texto);
 }
 
-.pestaña-fondo {
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: var(--relleno-fuerte);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-.pestaña-texto {
+.pestaña-nombre {
   position: relative;
 }
 
+.pestaña-nombre::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hacia-derecha .pestaña-nombre::after {
+  transform-origin: left;
+}
+
+.hacia-izquierda .pestaña-nombre::after {
+  transform-origin: right;
+}
+
+.pestaña.activa .pestaña-nombre::after {
+  transform: scaleX(1);
+}
+
 .cuenta {
-  margin-left: 5px;
+  margin-left: 4px;
   font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0;
   color: var(--tenue);
 }
 
