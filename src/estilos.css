@@ -965,3 +965,15 @@ textarea.detalle-notas::placeholder {
 .segmento-texto {
   position: relative;
 }
+
+/* Pista de la captura ("Tab notas"), a la derecha y sin llamar la atención. */
+.captura-pista {
+  margin-left: auto;
+  flex: none;
+  font-size: 11.5px;
+  color: var(--medio);
+}
+
+.captura-pista kbd {
+  background: var(--relleno);
+}

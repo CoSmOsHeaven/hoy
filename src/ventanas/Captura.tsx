@@ -161,6 +161,20 @@ export default function Captura() {
             </motion.span>
           ))}
         </AnimatePresence>
+        {/* Pista: las notas no se ven hasta pulsar Tab. */}
+        <AnimatePresence>
+          {entendido && !conNotas && (
+            <motion.span
+              key="pista"
+              className="captura-pista"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { delay: 0.4 } }}
+              exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            >
+              <kbd>Tab</kbd> notas
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
 
       {conNotas && (
