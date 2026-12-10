@@ -1,4 +1,5 @@
 mod bandeja;
+mod basedatos;
 mod captura;
 
 use tauri::WindowEvent;
@@ -7,6 +8,7 @@ use tauri::WindowEvent;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
+        .plugin(basedatos::plugin_sql())
         .plugin(captura::plugin_atajos())
         .invoke_handler(tauri::generate_handler![captura::cerrar_captura])
         .setup(|app| {

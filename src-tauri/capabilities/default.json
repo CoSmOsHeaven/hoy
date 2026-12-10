@@ -7,6 +7,7 @@
     "captura"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "sql:default"
   ]
 }

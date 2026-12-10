@@ -52,5 +52,12 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "sql": {
+      "preload": [
+        "sqlite:hoy.db"
+      ]
+    }
   }
 }
