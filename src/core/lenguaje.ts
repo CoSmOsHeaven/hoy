@@ -94,6 +94,10 @@ export function interpretar(
   if (!has_time && /\btarde\b/.test(frase)) {
     fecha.setHours(opciones.horaTarde.h, opciones.horaTarde.m, 0, 0);
     has_time = true;
+  } else if (!has_time && /^mañana(?: por la mañana)?$/.test(frase.trim())) {
+    // "mañana" a secas (o "mañana por la mañana"): a la hora de "mañana" de las opciones.
+    fecha.setHours(opciones.horaManana.h, opciones.horaManana.m, 0, 0);
+    has_time = true;
   } else if (/mediod[ií]a/.test(frase)) {
     fecha.setHours(12, 0, 0, 0);
     has_time = true;

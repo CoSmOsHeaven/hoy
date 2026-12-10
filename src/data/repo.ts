@@ -39,7 +39,7 @@ function marcadores(n: number, desde = 1): string[] {
 /** Cambia campos de un elemento y actualiza updated_at (la sincronización se guiará por él). */
 function actualizar(
   id: string,
-  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at">>,
+  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at" | "has_time">>,
 ) {
   const columnas = Object.keys(campos) as (keyof typeof campos)[];
   const [pUpdated, pId, ...pCampos] = marcadores(columnas.length + 2);
@@ -96,10 +96,10 @@ export const repo = {
     /** +N min: vuelve a avisar dentro de N minutos sin cambiar su fecha. */
     posponer: (id: string, minutos: number) => actualizar(id, posponer(new Date(), minutos)),
 
-    /** Pasa a mañana a la misma hora. */
+    /** Pasa a mañana a la hora de "mañana" de las opciones. */
     async aManana(id: string): Promise<void> {
-      const item = await repo.items.obtener(id);
-      if (item) await actualizar(id, aManana(item, new Date()));
+      const { horaManana } = await repo.opciones.leer();
+      await actualizar(id, aManana(new Date(), horaManana));
     },
 
     /** Deshace "completar". */

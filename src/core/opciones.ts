@@ -8,6 +8,8 @@ export interface Hora {
 export interface Opciones {
   /** Hora a la que avisa algo con fecha pero sin hora. */
   horaSinHora: Hora;
+  /** Hora que se pone al decir "mañana" sin hora, al capturar o con la tecla M. */
+  horaManana: Hora;
   /** Hora que se entiende por "esta tarde". */
   horaTarde: Hora;
   /** Cada cuántos minutos vuelve a avisar un elemento insistente. */
@@ -18,6 +20,7 @@ export interface Opciones {
 
 export const OPCIONES_POR_DEFECTO: Opciones = {
   horaSinHora: { h: 9, m: 0 },
+  horaManana: { h: 9, m: 0 },
   horaTarde: { h: 16, m: 0 },
   insistenciaMin: 5,
   atajo: "Alt+Space",
@@ -26,6 +29,7 @@ export const OPCIONES_POR_DEFECTO: Opciones = {
 /** Claves en la tabla settings. Rust lee las mismas (src-tauri/src/programador.rs, lib.rs). */
 export const CLAVES = {
   horaSinHora: "hora_sin_hora",
+  horaManana: "hora_manana",
   horaTarde: "hora_tarde",
   insistenciaMin: "insistencia_min",
   atajo: "atajo",
@@ -50,6 +54,7 @@ export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones 
   const insistencia = Number(ajustes[CLAVES.insistenciaMin]);
   return {
     horaSinHora: leerHora(ajustes[CLAVES.horaSinHora] ?? "") ?? d.horaSinHora,
+    horaManana: leerHora(ajustes[CLAVES.horaManana] ?? "") ?? d.horaManana,
     horaTarde: leerHora(ajustes[CLAVES.horaTarde] ?? "") ?? d.horaTarde,
     insistenciaMin: Number.isInteger(insistencia) && insistencia >= 1 ? insistencia : d.insistenciaMin,
     atajo: ajustes[CLAVES.atajo]?.trim() || d.atajo,
@@ -60,6 +65,7 @@ export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones 
 export function ajustesDesdeOpciones(o: Opciones): Record<string, string> {
   return {
     [CLAVES.horaSinHora]: escribirHora(o.horaSinHora),
+    [CLAVES.horaManana]: escribirHora(o.horaManana),
     [CLAVES.horaTarde]: escribirHora(o.horaTarde),
     [CLAVES.insistenciaMin]: String(o.insistenciaMin),
     [CLAVES.atajo]: o.atajo,

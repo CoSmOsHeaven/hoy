@@ -60,7 +60,7 @@ export default function Opciones() {
     return () => window.removeEventListener("keydown", alPulsar);
   }, [grabando, opciones, guardar]);
 
-  const cambiarHora = (campo: "horaSinHora" | "horaTarde") => (texto: string) => {
+  const cambiarHora = (campo: "horaSinHora" | "horaManana" | "horaTarde") => (texto: string) => {
     const hora = leerHora(texto);
     if (hora) guardar({ ...opciones, [campo]: hora });
   };
@@ -77,6 +77,14 @@ export default function Opciones() {
             type="time"
             value={escribirHora(opciones.horaSinHora)}
             onChange={(e) => cambiarHora("horaSinHora")(e.target.value)}
+          />
+        </Opcion>
+
+        <Opcion titulo="«Mañana» es a las" ayuda="Al capturar «mañana» sin hora, o al pasar algo a mañana con M.">
+          <input
+            type="time"
+            value={escribirHora(opciones.horaManana)}
+            onChange={(e) => cambiarHora("horaManana")(e.target.value)}
           />
         </Opcion>
 

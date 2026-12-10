@@ -12,7 +12,7 @@ const madrid = (local: string) => new Date(`${local}+01:00`).toISOString();
 describe("ejemplos de docs/producto.md (criterio de terminado de H2)", () => {
   it.each([
     ["comprar pilas", { title: "Comprar pilas", due_at: null, has_time: false, important: false }],
-    ["mañana comprar pilas", { title: "Comprar pilas", due_at: madrid("2026-12-11T00:00:00"), has_time: false }],
+    ["mañana comprar pilas", { title: "Comprar pilas", due_at: madrid("2026-12-11T09:00:00"), has_time: true }],
     ["viernes 17:30 dentista !", { title: "Dentista", due_at: madrid("2026-12-11T17:30:00"), has_time: true, important: true }],
     ["en 20 min sacar la ropa", { title: "Sacar la ropa", due_at: madrid("2026-12-10T12:20:00"), has_time: true }],
     // H2 solo fija la primera ocurrencia; la RRULE llega en H5.
@@ -58,14 +58,22 @@ describe("reglas propias", () => {
   it("'por la mañana/tarde/noche' detrás de la fecha", () => {
     expect(interpretar("mañana por la mañana correr", ahora)).toMatchObject({
       title: "Correr",
-      due_at: madrid("2026-12-11T00:00:00"),
-      has_time: false,
+      due_at: madrid("2026-12-11T09:00:00"),
+      has_time: true,
     });
     expect(interpretar("el lunes por la tarde llamar al banco", ahora)).toMatchObject({
       title: "Llamar al banco",
       due_at: madrid("2026-12-14T16:00:00"),
       has_time: true,
     });
+  });
+
+  it("'mañana' sin hora usa la hora de las opciones; con hora, la suya", () => {
+    const opciones = { ...OPCIONES_POR_DEFECTO, horaManana: { h: 8, m: 15 } };
+    expect(interpretar("mañana gimnasio", ahora, opciones).due_at).toBe(madrid("2026-12-11T08:15:00"));
+    expect(interpretar("mañana a las 18 gimnasio", ahora, opciones).due_at).toBe(madrid("2026-12-11T18:00:00"));
+    expect(interpretar("mañana por la noche cenar", ahora, opciones)).toMatchObject({ has_time: false });
+    expect(interpretar("pasado mañana dentista", ahora, opciones)).toMatchObject({ has_time: false });
   });
 
   it("'a mediodía' tiene hora", () => {

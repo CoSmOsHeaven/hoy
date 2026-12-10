@@ -63,7 +63,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Escribes | Resultado |
 | --- | --- |
 | `comprar pilas` | Tarea en la Bandeja |
-| `mañana comprar pilas` | Mañana, sin hora: avisa a la hora por defecto |
+| `mañana comprar pilas` | Mañana a la hora de "mañana" de Opciones (9:00 por defecto) |
 | `viernes 17:30 dentista !` | Viernes 17:30, importante |
 | `en 20 min sacar la ropa` | Hoy, ahora + 20 min |
 | `cada lunes 9:00 reunión de equipo` | Semanal, lunes 9:00 |
@@ -80,7 +80,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 1. A su hora salta la notificación con un botón, **Hecho**. macOS mete en un menú "Opciones" las notificaciones con más de una acción, y responder costaría dos clics; por eso +10 min y Mañana no van en la notificación.
 2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia.
-3. Un clic en la notificación abre el panel con el elemento seleccionado: `P` lo pospone 10 min (se reprograma el aviso; la fecha original no cambia) y `M` lo pasa a mañana a la misma hora (decisión provisional, ver preguntas abiertas).
+3. Un clic en la notificación abre el panel con el elemento seleccionado: `P` lo pospone 10 min (se reprograma el aviso; la fecha original no cambia) y `M` lo pasa a mañana a la hora de "mañana" de Opciones (9:00 por defecto).
 4. Si la ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
 
 ## Modelo de datos
@@ -202,4 +202,4 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 - [ ] Nombre de la app ("Hoy" es provisional).
 - [x] Atajo por defecto: ⌥Space (configurable en H4).
 - [x] Intervalo por defecto del modo insistente: 5 min (configurable en Opciones).
-- [ ] ¿"Mañana" usa la misma hora o la hora por defecto?
+- [x] "Mañana" usa una hora configurable en Opciones, 9:00 por defecto: al capturar "mañana" sin hora y al pulsar `M`.

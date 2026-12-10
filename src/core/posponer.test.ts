@@ -12,22 +12,17 @@ describe("posponer", () => {
 });
 
 describe("aManana", () => {
-  it("con hora: mañana a la misma hora", () => {
-    expect(aManana({ due_at: madrid("2026-12-10T09:30:00"), has_time: true }, ahora)).toEqual({
-      due_at: madrid("2026-12-11T09:30:00"),
-      snoozed_until: null,
-    });
+  const nueve = { h: 9, m: 0 };
+
+  it("mañana a la hora de las opciones", () => {
+    expect(aManana(ahora, nueve)).toEqual({ due_at: madrid("2026-12-11T09:00:00"), has_time: true, snoozed_until: null });
   });
 
-  it("es mañana respecto a hoy, aunque la fecha fuera de hace días", () => {
-    expect(aManana({ due_at: madrid("2026-12-05T18:00:00"), has_time: true }, ahora).due_at).toBe(
-      madrid("2026-12-11T18:00:00"),
-    );
+  it("respeta la hora configurada", () => {
+    expect(aManana(ahora, { h: 7, m: 45 }).due_at).toBe(madrid("2026-12-11T07:45:00"));
   });
 
-  it("sin hora: mañana, sin hora", () => {
-    expect(aManana({ due_at: madrid("2026-12-10T00:00:00"), has_time: false }, ahora).due_at).toBe(
-      madrid("2026-12-11T00:00:00"),
-    );
+  it("es mañana respecto a hoy, aunque fuera de madrugada", () => {
+    expect(aManana(new Date("2026-12-10T00:30:00+01:00"), nueve).due_at).toBe(madrid("2026-12-11T09:00:00"));
   });
 });
