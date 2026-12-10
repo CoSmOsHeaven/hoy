@@ -10,7 +10,20 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "label": "panel",
+        "title": "Hoy",
+        "url": "index.html",
+        "width": 340,
+        "height": 440,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
+      }
+    ],
     "security": {
       "csp": null
     }

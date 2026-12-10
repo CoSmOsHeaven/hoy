@@ -1,3 +1,12 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import Panel from "./ventanas/Panel";
+
+// Todas las ventanas cargan el mismo index.html; cada una pinta lo suyo según su label.
+const vistas: Record<string, () => React.JSX.Element> = {
+  panel: Panel,
+};
+
 export default function App() {
-  return <main>Hoy</main>;
+  const Vista = vistas[getCurrentWindow().label];
+  return Vista ? <Vista /> : null;
 }
