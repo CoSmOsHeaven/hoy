@@ -65,3 +65,11 @@ body,
 .captura input::placeholder {
   opacity: 0.4;
 }
+
+.estado {
+  position: absolute;
+  bottom: 12px;
+  left: 18px;
+  font-size: 11px;
+  opacity: 0.4;
+}
