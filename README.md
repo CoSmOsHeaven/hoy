@@ -15,8 +15,8 @@ App de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segun
 | H2.5 · Diseño y animaciones | Ventanas de cristal redondeadas, pestañas tipográficas, animaciones con Motion, atajo ⌥Space | Hecho |
 | H3 · Avisos | Notificaciones con acciones y programador en Rust | Hecho |
 | H4 · Posponer e insistencia | Hecho en el aviso, +10 min y Mañana desde el panel, modo insistente (`!!`), opciones | Hecho |
-| H5 · Repetición | "cada lunes 9:00" → RRULE | Siguiente |
-| H6 · Ventana y pulido | Bandeja, Próximos, historial, teclado completo, estética | Pendiente |
+| H5 · Repetición | "cada lunes 9:00" → RRULE, siguiente ocurrencia al completar | Hecho |
+| H6 · Ventana y pulido | Bandeja, Próximos, historial, teclado completo, estética | Siguiente |
 
 Después del MVP local: sincronización (Supabase), despliegue y móvil.
 

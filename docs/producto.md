@@ -67,6 +67,10 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | `viernes 17:30 dentista !` | Viernes 17:30, importante |
 | `en 20 min sacar la ropa` | Hoy, ahora + 20 min |
 | `cada lunes 9:00 reunión de equipo` | Semanal, lunes 9:00 |
+| `cada lunes y jueves a las 19 gimnasio` | Semanal, lunes y jueves 19:00 |
+| `entre semana a las 7:30 correr` | De lunes a viernes, 7:30 (también "de lunes a viernes", "días laborables") |
+| `cada día comprar pan` | Diaria, sin hora (también "todos los días", "a diario") |
+| `pagar el alquiler el 1 de cada mes` | Mensual, el día 1 (también "cada mes el 15"; "cada mes" a secas usa el día de hoy) |
 | `esta tarde revisar PR` | Hoy 16:00 (hora configurable para "esta tarde") |
 
 ### Revisar el día
@@ -117,7 +121,7 @@ Estado local de cada dispositivo, que no se sincroniza: `item_id` y `notified_at
 ### Reglas que se derivan
 
 - **Atrasado** = `due_at` anterior a hoy y `completed_at` vacío. Se calcula, no se guarda.
-- **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`.
+- **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`: la siguiente posterior a su día que no haya pasado ya. Si se completa con retraso, las ocurrencias perdidas no se crean. Deshacer el completado borra la ocurrencia creada.
 - **Próximo aviso** = `snoozed_until` si existe; si no, `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
 - **Se avisa** cuando el próximo aviso ya ha llegado, es de hoy y no se ha avisado desde entonces (`notified_at` anterior al próximo aviso). Lo de días anteriores no se avisa al arrancar: ya sale como atrasado en Hoy.
 
@@ -153,7 +157,7 @@ flowchart TB
 | Interfaz | React + TypeScript + Vite | Stack conocido. |
 | Base de datos | SQLite (plugin SQL de Tauri) | Local, sin servidor, con migraciones. |
 | Parser de fechas | chrono-node (es) + reglas propias | Instantáneo y sin conexión. Se puede probar con tests. |
-| Repetición | rrule.js | Estándar iCal. |
+| Repetición | Módulo propio (`src/core/repeticion.ts`) | Escribe y lee RRULE de iCal. Para lo que cubre la v1 basta con unas decenas de líneas, y calcula en hora local sin los rodeos de zona horaria que pide rrule.js. Si llegan las repeticiones complejas, se cambia por rrule.js sin tocar los datos. |
 | Tests | Vitest | Para la lógica compartida. |
 | Backend (fase 2) | Supabase | Postgres + login. |
 
