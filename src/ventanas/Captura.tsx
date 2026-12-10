@@ -77,9 +77,7 @@ export default function Captura() {
             {entendido.due_at ? describirCuando(entendido.due_at, entendido.has_time, new Date()) : "Bandeja"}
             {entendido.important && <span className="previsualizacion-importante"> · Importante</span>}
           </>
-        ) : (
-          "Ej.: mañana 10:00 llamar a Pepe !"
-        )}
+        ) : null}
       </p>
     </main>
   );

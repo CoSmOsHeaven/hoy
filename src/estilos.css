@@ -235,6 +235,8 @@ kbd {
 
 .previsualizacion {
   margin: 0;
+  /* Reserva su línea aunque esté vacía, para que el campo no salte al escribir. */
+  min-height: 1.4em;
   font-size: 13px;
   color: var(--suave);
   white-space: nowrap;
