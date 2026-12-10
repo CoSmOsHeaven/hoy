@@ -160,6 +160,9 @@ export default function Panel() {
   }, [seleccionado]);
 
   const irA = useCallback((destino: Vista) => {
+    // Desde el detalle, cambiar de pestaña lo cierra (al cerrarse guarda lo pendiente).
+    setDetalleId(null);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setVista((actual) => {
       setSentido(indiceDe(destino) >= indiceDe(actual) ? 1 : -1);
       return destino;
