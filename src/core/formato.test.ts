@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describirCuando } from "./formato";
+import { describirCuando, describirDia } from "./formato";
 
 // TZ=Europe/Madrid. Jueves 10 dic 2026, 12:00.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -18,5 +18,11 @@ describe("describirCuando", () => {
     ["2026-12-10T23:00:00.000Z", false, "Mañana"],
   ])("%s (con hora: %s) → %s", (due_at, has_time, esperado) => {
     expect(describirCuando(due_at, has_time, ahora)).toBe(esperado);
+  });
+});
+
+describe("describirDia", () => {
+  it("día de la semana, día y mes", () => {
+    expect(describirDia(ahora)).toBe("Jueves, 10 dic");
   });
 });

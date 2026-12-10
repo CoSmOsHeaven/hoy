@@ -30,3 +30,10 @@ export function describirCuando(due_at: string, has_time: boolean, ahora: Date):
   else dia = formatoFechaConAño.format(fecha).replace(".", "");
   return has_time ? `${dia} ${horaLocal(due_at)}` : dia;
 }
+
+const formatoCabecera = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "short" });
+
+/** Cabecera del panel: "Jueves, 10 dic". */
+export function describirDia(fecha: Date): string {
+  return mayuscula(formatoCabecera.format(fecha).replace(".", ""));
+}
