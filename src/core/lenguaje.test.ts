@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpretar } from "./lenguaje";
+import { OPCIONES_POR_DEFECTO } from "./opciones";
 
 // Los tests corren con TZ=Europe/Madrid (vite.config.ts).
 // Referencia: jueves 10 dic 2026, 12:00 en Madrid (UTC+1).
@@ -25,7 +26,7 @@ describe("ejemplos de docs/producto.md (criterio de terminado de H2)", () => {
 
 describe("reglas propias", () => {
   it("'esta tarde' usa la hora configurada", () => {
-    const r = interpretar("esta tarde revisar PR", ahora, { horaSinHora: { h: 9, m: 0 }, horaTarde: { h: 17, m: 30 } });
+    const r = interpretar("esta tarde revisar PR", ahora, { ...OPCIONES_POR_DEFECTO, horaTarde: { h: 17, m: 30 } });
     expect(r.due_at).toBe(madrid("2026-12-10T17:30:00"));
   });
 
@@ -83,6 +84,15 @@ describe("lo que no es una fecha", () => {
       expect(interpretar(entrada, ahora)).toMatchObject({ due_at: null, title: entrada.charAt(0).toUpperCase() + entrada.slice(1) });
     },
   );
+
+  it("'!!' marca importante e insistente; '!' solo importante", () => {
+    expect(interpretar("en 20 min sacar la ropa !!", ahora)).toMatchObject({
+      title: "Sacar la ropa",
+      important: true,
+      insistent: true,
+    });
+    expect(interpretar("dentista !", ahora)).toMatchObject({ important: true, insistent: false });
+  });
 
   it("un '!' dentro de una palabra no marca importante", () => {
     expect(interpretar("¡hola!", ahora)).toMatchObject({ title: "¡hola!", important: false });

@@ -4,15 +4,64 @@ export interface Hora {
   m: number;
 }
 
-/** Opciones de la app. De momento son fijas; en H4 se guardarán en la tabla settings. */
+/** Opciones de la app. Se guardan en la tabla settings como pares clave-valor de texto. */
 export interface Opciones {
   /** Hora a la que avisa algo con fecha pero sin hora. */
   horaSinHora: Hora;
   /** Hora que se entiende por "esta tarde". */
   horaTarde: Hora;
+  /** Cada cuántos minutos vuelve a avisar un elemento insistente. */
+  insistenciaMin: number;
+  /** Atajo global de captura, en el formato del plugin: "Alt+Space", "Cmd+Shift+KeyN"… */
+  atajo: string;
 }
 
 export const OPCIONES_POR_DEFECTO: Opciones = {
   horaSinHora: { h: 9, m: 0 },
   horaTarde: { h: 16, m: 0 },
+  insistenciaMin: 5,
+  atajo: "Alt+Space",
 };
+
+/** Claves en la tabla settings. Rust lee las mismas (src-tauri/src/programador.rs, lib.rs). */
+export const CLAVES = {
+  horaSinHora: "hora_sin_hora",
+  horaTarde: "hora_tarde",
+  insistenciaMin: "insistencia_min",
+  atajo: "atajo",
+} as const satisfies Record<keyof Opciones, string>;
+
+/** "09:00" → { h: 9, m: 0 }. null si no es una hora válida. */
+export function leerHora(texto: string): Hora | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(texto.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? { h, m: min } : null;
+}
+
+export function escribirHora({ h, m }: Hora): string {
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** Filas de settings → Opciones. Lo que falte o no sea válido se queda con su valor por defecto. */
+export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones {
+  const d = OPCIONES_POR_DEFECTO;
+  const insistencia = Number(ajustes[CLAVES.insistenciaMin]);
+  return {
+    horaSinHora: leerHora(ajustes[CLAVES.horaSinHora] ?? "") ?? d.horaSinHora,
+    horaTarde: leerHora(ajustes[CLAVES.horaTarde] ?? "") ?? d.horaTarde,
+    insistenciaMin: Number.isInteger(insistencia) && insistencia >= 1 ? insistencia : d.insistenciaMin,
+    atajo: ajustes[CLAVES.atajo]?.trim() || d.atajo,
+  };
+}
+
+/** Opciones → filas de settings. */
+export function ajustesDesdeOpciones(o: Opciones): Record<string, string> {
+  return {
+    [CLAVES.horaSinHora]: escribirHora(o.horaSinHora),
+    [CLAVES.horaTarde]: escribirHora(o.horaTarde),
+    [CLAVES.insistenciaMin]: String(o.insistenciaMin),
+    [CLAVES.atajo]: o.atajo,
+  };
+}

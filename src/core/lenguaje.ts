@@ -11,6 +11,8 @@ export interface Interpretacion {
   due_at: string | null;
   has_time: boolean;
   important: boolean;
+  /** "!!": además de importante, el aviso se repite hasta que actúes. */
+  insistent: boolean;
   /** Empezaba por "cada…". La RRULE llega en H5; por ahora solo se fija la primera fecha. */
   repite: boolean;
 }
@@ -49,8 +51,10 @@ const FRANJA_DETRAS = /^\s+por la (mañana|tarde|noche)(?=\s|$|[,.;])/i;
 const FRACCION_DETRAS = /^\s+(y media|y cuarto|menos cuarto)\b/i;
 const MINUTOS_FRACCION: Record<string, number> = { "y media": 30, "y cuarto": 15, "menos cuarto": -15 };
 
-/** "!" suelto (o "!!") marca importante. Sin /g para test(): con /g, test() guarda estado. */
+/** "!" suelto marca importante; "!!" (o más), además, insistente.
+ *  Sin /g para test(): con /g, test() guarda estado. */
 const IMPORTANTE = /(?:^|\s)!+(?=\s|$)/;
+const INSISTENTE = /(?:^|\s)!!+(?=\s|$)/;
 const IMPORTANTES = new RegExp(IMPORTANTE.source, "g");
 
 function limpiarTitulo(texto: string): string {
@@ -67,6 +71,7 @@ export function interpretar(
   opciones: Opciones = OPCIONES_POR_DEFECTO,
 ): Interpretacion {
   const important = IMPORTANTE.test(entrada);
+  const insistent = INSISTENTE.test(entrada);
   let texto = entrada.replace(IMPORTANTES, " ");
 
   const resultado = es
@@ -74,7 +79,7 @@ export function interpretar(
     .find((r) => !esFalsoPositivo(r.text, r.index));
 
   if (!resultado) {
-    return { title: limpiarTitulo(texto) || entrada.trim(), due_at: null, has_time: false, important, repite: false };
+    return { title: limpiarTitulo(texto) || entrada.trim(), due_at: null, has_time: false, important, insistent, repite: false };
   }
 
   let inicio = resultado.index;
@@ -116,6 +121,7 @@ export function interpretar(
     due_at: aIsoUtc(fecha),
     has_time,
     important,
+    insistent,
     repite,
   };
 }
