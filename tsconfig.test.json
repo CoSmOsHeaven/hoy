@@ -1,0 +1,9 @@
+{
+  // Los tests corren en Node (Vitest): tienen sus tipos aparte de los de la app.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": []
+}
