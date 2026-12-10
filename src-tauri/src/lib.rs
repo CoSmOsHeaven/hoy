@@ -2,6 +2,7 @@ mod avisos;
 mod bandeja;
 mod basedatos;
 mod captura;
+mod icono;
 mod opciones;
 mod programador;
 mod ventanas;
@@ -20,6 +21,7 @@ pub fn run() {
             captura::cambiar_atajo,
             opciones::abrir_opciones,
             opciones::cerrar_opciones,
+            ventanas::toque_haptico,
             bandeja::cerrar_panel
         ])
         .setup(|app| {
@@ -28,6 +30,7 @@ pub fn run() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             app.manage(bandeja::CierrePorFoco::default());
+            app.manage(bandeja::IconoActual::default());
             app.manage(captura::AtajoActual::default());
             captura::registrar_atajo(app.handle(), basedatos::leer_ajuste(app.handle(), "atajo"));
             bandeja::crear(app.handle())?;

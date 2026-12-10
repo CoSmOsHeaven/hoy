@@ -11,6 +11,7 @@ use tauri::{
 
 use tauri_plugin_positioner::{Position, WindowExt};
 
+use crate::icono::{self, EstadoDelDia};
 use crate::ventanas;
 
 pub const VENTANA_PANEL: &str = "panel";
@@ -96,5 +97,26 @@ pub fn abrir_panel(app: &AppHandle) {
 pub fn cerrar_panel<R: Runtime>(app: AppHandle<R>) {
     if let Some(panel) = app.get_webview_window(VENTANA_PANEL) {
         ventanas::ocultar(&app, &panel);
+    }
+}
+
+/// Último estado dibujado en el icono (estado de la app), para no redibujar si no cambia.
+#[derive(Default)]
+pub struct IconoActual(Mutex<Option<EstadoDelDia>>);
+
+/// Redibuja el icono de la barra según cómo va el día (ver icono.rs).
+pub fn actualizar_icono<R: Runtime>(app: &AppHandle<R>, estado: EstadoDelDia) {
+    // `state()` devuelve un valor temporal: se guarda antes de bloquear su Mutex.
+    let icono_actual = app.state::<IconoActual>();
+    let mut actual = icono_actual.0.lock().unwrap();
+    if *actual == Some(estado) {
+        return;
+    }
+    let Some(tray) = app.tray_by_id("principal") else {
+        return;
+    };
+    let imagen = Image::new_owned(icono::dibujar(estado), icono::LADO, icono::LADO);
+    if tray.set_icon_templated(Some(imagen)).is_ok() {
+        *actual = Some(estado);
     }
 }

@@ -227,7 +227,43 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
     let espera = siguiente
         .and_then(|s| (s - ahora).to_std().ok())
         .unwrap_or(REVISION_MAXIMA);
+    // El icono de la barra cuenta cómo va el día.
+    let estado = contar_el_dia(bd, ahora, &tz).await?;
+    crate::bandeja::actualizar_icono(app, estado);
+
     Ok(espera.min(REVISION_MAXIMA))
+}
+
+/// Lo de hoy (con fecha hasta el final de hoy): cuánto está hecho y si hay atrasadas.
+async fn contar_el_dia<Tz: TimeZone>(
+    bd: &SqlitePool,
+    ahora: DateTime<Utc>,
+    tz: &Tz,
+) -> Result<crate::icono::EstadoDelDia, sqlx::Error> {
+    let hoy = ahora.with_timezone(tz).date_naive();
+    let medianoche = |dia: chrono::NaiveDate| {
+        tz.from_local_datetime(&dia.and_time(NaiveTime::MIN))
+            .earliest()
+            .map(|d| d.with_timezone(&Utc))
+            .unwrap_or(ahora)
+    };
+    let inicio = medianoche(hoy);
+    let fin = medianoche(hoy.succ_opt().unwrap_or(hoy));
+
+    // Los ISO 8601 en UTC con el mismo formato se ordenan bien como texto.
+    let filas: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT due_at, completed_at FROM items
+         WHERE deleted_at IS NULL AND due_at IS NOT NULL
+           AND (completed_at IS NULL OR completed_at >= $1)",
+    )
+    .bind(inicio.to_rfc3339_opts(SecondsFormat::Millis, true))
+    .fetch_all(bd)
+    .await?;
+    let elementos: Vec<_> = filas
+        .into_iter()
+        .filter_map(|(due, hecho)| Some((fecha(Some(due))?, fecha(hecho))))
+        .collect();
+    Ok(crate::icono::estado_del_dia(&elementos, inicio, fin))
 }
 
 /// Texto ISO 8601 de la base de datos → fecha UTC.

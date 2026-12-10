@@ -61,3 +61,22 @@ pub fn redondear<R: Runtime>(ventana: &WebviewWindow<R>) {
         ns_window.invalidateShadow();
     });
 }
+
+/// Un toque en el trackpad (Force Touch), como el de macOS al alinear ventanas.
+/// Se nota solo con el dedo en el trackpad; si no, no pasa nada.
+#[tauri::command]
+pub fn toque_haptico<R: Runtime>(app: AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(|| {
+        use objc2_app_kit::{
+            NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
+            NSHapticFeedbackPerformer,
+        };
+        NSHapticFeedbackManager::defaultPerformer().performFeedbackPattern_performanceTime(
+            NSHapticFeedbackPattern::LevelChange,
+            NSHapticFeedbackPerformanceTime::Now,
+        );
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
