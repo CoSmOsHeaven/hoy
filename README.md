@@ -1,8 +1,8 @@
-# Hoy
+# Halo
 
 App de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segundos con un atajo global y vives el día desde una única lista. Tareas, recordatorios y notas son un mismo tipo de elemento: con fecha es un recordatorio, sin fecha es una tarea, y cualquiera puede llevar una nota.
 
-> "Hoy" es un nombre provisional.
+> Antes se llamaba "Hoy" (nombre provisional). El identificador interno sigue siendo `com.rzubasti.hoy` para conservar los datos y los permisos de notificaciones.
 
 ## Estado
 

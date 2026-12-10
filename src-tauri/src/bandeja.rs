@@ -1,4 +1,4 @@
-//! Icono de la barra de menú (bandeja del sistema) y panel "Hoy".
+//! Icono de la barra de menú (bandeja del sistema) y panel (vista Hoy).
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -36,13 +36,13 @@ pub fn al_perder_foco<R: Runtime>(panel: &tauri::Window<R>) {
 /// Clic derecho: menú con "Salir" (sin Dock, es la única forma de cerrar la app).
 pub fn crear(app: &AppHandle) -> tauri::Result<()> {
     let opciones = MenuItem::with_id(app, "opciones", "Opciones…", true, Some("CmdOrCtrl+,"))?;
-    let salir = MenuItem::with_id(app, "salir", "Salir de Hoy", true, None::<&str>)?;
+    let salir = MenuItem::with_id(app, "salir", "Salir de Halo", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&opciones, &salir])?;
 
     TrayIconBuilder::with_id("principal")
         // "Template": macOS lo tiñe según el modo claro u oscuro.
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .tooltip("Hoy")
+        .tooltip("Halo")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {

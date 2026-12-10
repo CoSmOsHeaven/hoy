@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hoy",
+  "productName": "Halo",
   "version": "0.1.0",
   "identifier": "com.rzubasti.hoy",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "panel",
-        "title": "Hoy",
+        "title": "Halo",
         "url": "index.html",
         "width": 360,
         "height": 480,

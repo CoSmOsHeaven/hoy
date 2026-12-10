@@ -203,7 +203,7 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 | chrono-node no cubre bien algunas expresiones en español. | Fechas mal entendidas. | Previsualización, reglas propias y tests con frases reales. |
 | `⌘⇧N` lo usa Finder para "Nueva carpeta". | El atajo pisa otra función. | Atajo configurable. Elegir uno libre por defecto. |
 
-- [ ] Nombre de la app ("Hoy" es provisional).
+- [x] Nombre de la app: **Halo**, como el anillo del icono de la barra. El identificador sigue siendo `com.rzubasti.hoy`.
 - [x] Atajo por defecto: ⌥Space (configurable en H4).
 - [x] Intervalo por defecto del modo insistente: 5 min (configurable en Opciones).
 - [x] "Mañana" usa una hora configurable en Opciones, 9:00 por defecto: al capturar "mañana" sin hora y al pulsar `M`.
