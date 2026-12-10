@@ -1,6 +1,6 @@
 # App de tareas y recordatorios: documento de producto
 
-10 dic 2026 · Versión editable: <https://claude.ai/artifact/M9r7E7dGjpFyHjJh9RjvGc>
+10 dic 2026
 
 ## Visión
 
