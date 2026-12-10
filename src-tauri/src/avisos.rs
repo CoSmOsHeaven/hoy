@@ -62,17 +62,3 @@ fn id_de_notificacion(item_id: &str) -> i32 {
     item_id.hash(&mut hasher);
     hasher.finish() as i32
 }
-
-/// Lanza un aviso de ejemplo con las acciones (entrada "Probar aviso" del menú del icono).
-/// Solo mientras dura H3.
-pub fn probar(app: &AppHandle) {
-    let resultado = app
-        .notification()
-        .builder()
-        .id(1)
-        .title("Llamar a Pepe")
-        .body("Hoy, 10:00")
-        .action_type_id(TIPO_AVISO)
-        .show();
-    println!("[avisos] aviso de prueba lanzado: {resultado:?}");
-}
