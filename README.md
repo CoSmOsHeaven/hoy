@@ -12,6 +12,7 @@ App de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segun
 | H0 · Esqueleto | Tauri 2 + React/TS en la barra de menú, atajo global, SQLite con la migración 001 | Hecho |
 | H1 · Capturar y listar | Modal, capa `repo`, panel Hoy/Bandeja, marcar hecho | Hecho |
 | H2 · Lenguaje natural | chrono-node (es) + reglas propias, previsualización, tests | Hecho |
+| H2.5 · Diseño y animaciones | Ventanas de cristal redondeadas, pestañas tipográficas, animaciones con Motion, atajo ⌥Space | Hecho |
 | H3 · Avisos | Notificaciones con acciones y programador en Rust | Siguiente |
 | H4 · Posponer e insistencia | +10 min, Mañana, modo insistente, opciones | Pendiente |
 | H5 · Repetición | "cada lunes 9:00" → RRULE | Pendiente |
@@ -21,7 +22,7 @@ Después del MVP local: sincronización (Supabase), despliegue y móvil.
 
 ## Stack
 
-Tauri 2 · React + TypeScript + Vite · SQLite · chrono-node · rrule.js · Vitest. Supabase en la fase de sincronización.
+Tauri 2 · React + TypeScript + Vite · SQLite · chrono-node · Motion · rrule.js · Vitest. Supabase en la fase de sincronización.
 
 ## Documentación
 
