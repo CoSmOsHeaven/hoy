@@ -1,25 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { AnimatePresence, motion, type Variants } from "motion/react-sync";
 import type { Item } from "../core/item";
-import { describirCuando, horaLocal } from "../core/formato";
+import { describirCuando, describirDia, horaLocal } from "../core/formato";
 import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "../core/vistas";
 import { repo } from "../data/repo";
+import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "bandeja" | "proximos";
 
-/** Pestañas en orden (Tab las recorre). */
-const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
-  { id: "hoy", nombre: "Hoy", vacia: "Nada para hoy." },
-  { id: "bandeja", nombre: "Bandeja", vacia: "La bandeja está vacía." },
-  { id: "proximos", nombre: "Próximos", vacia: "Nada en los próximos días." },
+/** Pestañas en orden (Tab las recorre), con su estado vacío. */
+const VISTAS: { id: Vista; nombre: string; vacia: [string, string] }[] = [
+  { id: "hoy", nombre: "Hoy", vacia: ["Día despejado.", "Nada pendiente para hoy."] },
+  { id: "bandeja", nombre: "Bandeja", vacia: ["Bandeja a cero.", "Lo que captures sin fecha cae aquí."] },
+  { id: "proximos", nombre: "Próximos", vacia: ["Horizonte tranquilo.", "Nada programado para los próximos días."] },
 ];
 
-/** Lo completado se ve tachado este tiempo antes de desaparecer (y se puede deshacer). */
+const indiceDe = (v: Vista) => VISTAS.findIndex((x) => x.id === v);
+
+/** Lo completado se ve tachado este tiempo antes de irse (y se puede deshacer). */
 const MS_ANTES_DE_DESAPARECER = 3000;
+
+const MUELLE = { type: "spring", stiffness: 600, damping: 40 } as const;
+
+/** Al cambiar de pestaña, la lista entra desde el lado hacia el que vas. */
+const CAMBIO_DE_VISTA: Variants = {
+  entra: (sentido: number) => ({ opacity: 0, x: sentido * 18 }),
+  quieta: { opacity: 1, x: 0, transition: { duration: 0.16, ease: "easeOut" } },
+  sale: (sentido: number) => ({ opacity: 0, x: sentido * -18, transition: { duration: 0.1 } }),
+};
 
 export default function Panel() {
   const [vista, setVista] = useState<Vista>("hoy");
+  const [sentido, setSentido] = useState(1);
   const [pendientes, setPendientes] = useState<Item[]>([]);
   const [completando, setCompletando] = useState<Map<string, Item>>(new Map());
   const [seleccion, setSeleccion] = useState(0);
@@ -39,15 +52,13 @@ export default function Panel() {
     );
   }, []);
 
-  // Recarga al arrancar, cuando cambian los datos (p. ej. una captura) y al abrir el panel.
+  // Recarga al arrancar, al abrir el panel y cuando cambian los datos (p. ej. una captura).
+  const apertura = useApertura(cargar);
   useEffect(() => {
     cargar();
-    const suscripciones = [
-      repo.items.alCambiar(cargar),
-      getCurrentWindow().onFocusChanged(({ payload: enfocada }) => enfocada && cargar()),
-    ];
+    const suscripcion = repo.items.alCambiar(cargar);
     return () => {
-      suscripciones.forEach((s) => s.then((dejar) => dejar()));
+      suscripcion.then((dejar) => dejar());
     };
   }, [cargar]);
 
@@ -71,17 +82,28 @@ export default function Panel() {
     if (seleccionado) filas.current.get(seleccionado.id)?.scrollIntoView({ block: "nearest" });
   }, [seleccionado]);
 
+  const irA = useCallback((destino: Vista) => {
+    setVista((actual) => {
+      setSentido(indiceDe(destino) >= indiceDe(actual) ? 1 : -1);
+      return destino;
+    });
+    setSeleccion(0);
+  }, []);
+
+  const quitarDeCompletando = (id: string) =>
+    setCompletando((m) => {
+      const copia = new Map(m);
+      copia.delete(id);
+      return copia;
+    });
+
   const alternarHecho = useCallback(async (item: Item) => {
     const temporizador = temporizadores.current.get(item.id);
     if (temporizador !== undefined) {
       // Deshacer dentro del margen.
       clearTimeout(temporizador);
       temporizadores.current.delete(item.id);
-      setCompletando((m) => {
-        const copia = new Map(m);
-        copia.delete(item.id);
-        return copia;
-      });
+      quitarDeCompletando(item.id);
       await repo.items.reabrir(item.id);
       return;
     }
@@ -90,11 +112,7 @@ export default function Panel() {
       item.id,
       window.setTimeout(() => {
         temporizadores.current.delete(item.id);
-        setCompletando((m) => {
-          const copia = new Map(m);
-          copia.delete(item.id);
-          return copia;
-        });
+        quitarDeCompletando(item.id);
       }, MS_ANTES_DE_DESAPARECER),
     );
     await repo.items.completar(item.id);
@@ -102,7 +120,7 @@ export default function Panel() {
 
   const borrar = useCallback((item: Item) => repo.items.borrar(item.id), []);
 
-  // Teclado: ↑↓ moverse, Espacio hecho, ⌫/Supr borrar, Tab cambiar de vista, Esc cerrar.
+  // Teclado: ↑↓ moverse, Espacio hecho, ⌫/Supr borrar, Tab/⇧Tab cambiar de vista, Esc cerrar.
   useEffect(() => {
     function alPulsar(e: KeyboardEvent) {
       switch (e.key) {
@@ -124,11 +142,9 @@ export default function Panel() {
           if (seleccionado) borrar(seleccionado);
           break;
         case "Tab": {
-          // Tab: siguiente pestaña; ⇧Tab: anterior.
           e.preventDefault();
           const paso = e.shiftKey ? VISTAS.length - 1 : 1;
-          setVista((v) => VISTAS[(VISTAS.findIndex((x) => x.id === v) + paso) % VISTAS.length].id);
-          setSeleccion(0);
+          irA(VISTAS[(indiceDe(vista) + paso) % VISTAS.length].id);
           break;
         }
         case "Escape":
@@ -138,88 +154,175 @@ export default function Panel() {
     }
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [lista.length, seleccionado, alternarHecho, borrar]);
+  }, [lista.length, seleccionado, vista, alternarHecho, borrar, irA]);
 
-  const pestaña = (v: Vista, nombre: string) => (
-    <button
-      key={v}
-      className={v === vista ? "pestaña activa" : "pestaña"}
-      onClick={() => {
-        setVista(v);
-        setSeleccion(0);
-      }}
-      tabIndex={-1}
-    >
-      {nombre}
-      {visibles[v].length > 0 && <span className="cuenta">{visibles[v].length}</span>}
-    </button>
-  );
+  const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
 
   return (
-    <main className="panel">
-      <nav className="pestañas">
-        {VISTAS.map((v) => pestaña(v.id, v.nombre))}
-      </nav>
+    <motion.main className="panel" variants={ENTRADA_VENTANA} initial="oculta" animate={apertura}>
+      <header className="cabecera">
+        <p className="fecha">{describirDia(ahora)}</p>
+        <nav className="pestañas">
+          {VISTAS.map((v) => (
+            <button
+              key={v.id}
+              className={v.id === vista ? "pestaña activa" : "pestaña"}
+              onClick={() => irA(v.id)}
+              tabIndex={-1}
+            >
+              {v.id === vista && (
+                <motion.span layoutId="pestaña-activa" className="pestaña-fondo" transition={MUELLE} />
+              )}
+              <span className="pestaña-texto">
+                {v.nombre}
+                {visibles[v.id].length > 0 && <span className="cuenta">{visibles[v.id].length}</span>}
+              </span>
+            </button>
+          ))}
+        </nav>
+      </header>
 
       {error && <p className="aviso-error">No se pudo leer la base de datos: {error}</p>}
 
-      {lista.length === 0 ? (
-        <p className="vacio">
-          {VISTAS.find((v) => v.id === vista)?.vacia}
-          <br />
-          <kbd>⌃⌥Space</kbd> para capturar.
-        </p>
-      ) : (
-        <ul className="lista">
-          {lista.map((item, i) => {
-            const hecho = completando.has(item.id);
-            const clases = [
-              "fila",
-              item === seleccionado && "seleccionada",
-              hecho && "hecha",
-              item.important && "importante",
-            ];
-            return (
-              <li
-                key={item.id}
-                ref={(el) => {
-                  if (el) filas.current.set(item.id, el);
-                  else filas.current.delete(item.id);
-                }}
-                className={clases.filter(Boolean).join(" ")}
-                onMouseDown={() => setSeleccion(i)}
+      <div className="contenido">
+        <AnimatePresence mode="wait" initial={false} custom={sentido}>
+          <motion.div
+            key={vista}
+            className="vista"
+            custom={sentido}
+            variants={CAMBIO_DE_VISTA}
+            initial="entra"
+            animate="quieta"
+            exit="sale"
+          >
+            {lista.length === 0 ? (
+              <motion.div
+                className="vacio"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0, transition: { delay: 0.05 } }}
               >
-                <button
-                  className="circulo"
-                  aria-label={hecho ? "Deshacer" : "Marcar como hecho"}
-                  onClick={() => alternarHecho(item)}
-                  tabIndex={-1}
-                >
-                  {hecho ? "✓" : ""}
-                </button>
-                <span className="titulo">{item.title}</span>
-                {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
-                {item.due_at && vista === "proximos" ? (
-                  <span className="etiqueta">{describirCuando(item.due_at, item.has_time, ahora)}</span>
-                ) : (
-                  item.has_time &&
-                  item.due_at && <span className="etiqueta">{horaLocal(item.due_at)}</span>
-                )}
-                <button
-                  className="borrar"
-                  aria-label="Borrar"
-                  onClick={() => borrar(item)}
-                  tabIndex={-1}
-                >
-                  ✕
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                <p className="vacio-titular">{titularVacio}</p>
+                <p>{textoVacio}</p>
+                <p className="vacio-atajo">
+                  <kbd>⌃</kbd>
+                  <kbd>⌥</kbd>
+                  <kbd>Space</kbd> para capturar
+                </p>
+              </motion.div>
+            ) : (
+              <ul className="lista">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {lista.map((item, i) => (
+                    <Fila
+                      key={item.id}
+                      item={item}
+                      vista={vista}
+                      ahora={ahora}
+                      seleccionada={item === seleccionado}
+                      hecha={completando.has(item.id)}
+                      alSeleccionar={() => setSeleccion(i)}
+                      alAlternarHecho={() => alternarHecho(item)}
+                      alBorrar={() => borrar(item)}
+                      refFila={(el) => {
+                        if (el) filas.current.set(item.id, el);
+                        else filas.current.delete(item.id);
+                      }}
+                    />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
-      <footer className="ayuda">↑↓ moverse · Espacio hecho · ⌫ borrar · Tab vista · Esc cerrar</footer>
-    </main>
+      <footer className="ayuda">
+        <span>
+          <kbd>↑↓</kbd> moverse
+        </span>
+        <span>
+          <kbd>Espacio</kbd> hecho
+        </span>
+        <span>
+          <kbd>⌫</kbd> borrar
+        </span>
+        <span>
+          <kbd>Tab</kbd> vista
+        </span>
+      </footer>
+    </motion.main>
+  );
+}
+
+interface PropsFila {
+  item: Item;
+  vista: Vista;
+  ahora: Date;
+  seleccionada: boolean;
+  hecha: boolean;
+  alSeleccionar: () => void;
+  alAlternarHecho: () => void;
+  alBorrar: () => void;
+  refFila: (el: HTMLLIElement | null) => void;
+  /** Lo pasa AnimatePresence (mode="popLayout") para medir la fila al salir. */
+  ref?: Ref<HTMLLIElement>;
+}
+
+function Fila(props: PropsFila) {
+  const { item, vista, ahora, seleccionada, hecha, alSeleccionar, alAlternarHecho, alBorrar, refFila, ref } = props;
+  const clases = ["fila", hecha && "hecha", item.important && "importante"].filter(Boolean).join(" ");
+  const etiqueta =
+    item.due_at && vista === "proximos"
+      ? describirCuando(item.due_at, item.has_time, ahora)
+      : item.has_time && item.due_at
+        ? horaLocal(item.due_at)
+        : null;
+
+  return (
+    <motion.li
+      ref={(el) => {
+        refFila(el);
+        if (typeof ref === "function") ref(el);
+        else if (ref) ref.current = el;
+      }}
+      layout="position"
+      className={clases}
+      onMouseDown={alSeleccionar}
+      initial={{ opacity: 0, y: -10, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      // Lo completado se desvanece hacia arriba; lo borrado sale hacia la izquierda.
+      exit={hecha ? { opacity: 0, y: -6, scale: 0.97 } : { opacity: 0, x: -48 }}
+      transition={MUELLE}
+    >
+      {seleccionada && <motion.div layoutId="seleccion" className="resaltado" transition={MUELLE} />}
+      <motion.button
+        className="circulo"
+        aria-label={hecha ? "Deshacer" : "Marcar como hecho"}
+        onClick={alAlternarHecho}
+        tabIndex={-1}
+        whileTap={{ scale: 0.85 }}
+        animate={hecha ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+        transition={{ duration: 0.3 }}
+      >
+        <svg viewBox="0 0 20 20" aria-hidden>
+          <motion.path
+            d="M5.5 10.5l3 3 6-6.5"
+            initial={false}
+            animate={{ pathLength: hecha ? 1 : 0, opacity: hecha ? 1 : 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+          />
+        </svg>
+      </motion.button>
+      <span className="titulo">
+        <span className="titulo-texto">{item.title}</span>
+      </span>
+      {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
+      {etiqueta && <span className="etiqueta">{etiqueta}</span>}
+      <button className="borrar" aria-label="Borrar" onClick={alBorrar} tabIndex={-1}>
+        <svg viewBox="0 0 16 16" aria-hidden>
+          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+        </svg>
+      </button>
+    </motion.li>
   );
 }

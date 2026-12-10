@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { AnimatePresence, motion } from "motion/react-sync";
 import { describirCuando } from "../core/formato";
 import { interpretar } from "../core/lenguaje";
 import { repo } from "../data/repo";
+import { IconoBandeja, IconoCalendario, IconoImportante, IconoReloj } from "./iconos";
+import { ENTRADA_VENTANA, useApertura } from "./useApertura";
+
+const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
 
 export default function Captura() {
   const input = useRef<HTMLInputElement>(null);
@@ -11,20 +15,14 @@ export default function Captura() {
   const [error, setError] = useState<string | null>(null);
   const [guardadas, setGuardadas] = useState(0);
 
-  // La ventana se crea oculta al arrancar: el foco hay que darlo cada vez que se muestra.
-  useEffect(() => {
-    const dejarDeEscuchar = getCurrentWindow().onFocusChanged(({ payload: enfocada }) => {
-      if (enfocada) {
-        setTexto("");
-        setError(null);
-        setGuardadas(0);
-        input.current?.focus();
-      }
-    });
-    return () => {
-      dejarDeEscuchar.then((fn) => fn());
-    };
+  // La ventana se crea oculta al arrancar: al mostrarse, se limpia y se da el foco al campo.
+  const alAbrir = useCallback(() => {
+    setTexto("");
+    setError(null);
+    setGuardadas(0);
+    input.current?.focus();
   }, []);
+  const apertura = useApertura(alAbrir);
 
   // Lo entendido, en vivo. Se recalcula con cada tecla: chrono es instantáneo.
   const entendido = useMemo(() => (texto.trim() ? interpretar(texto, new Date()) : null), [texto]);
@@ -43,8 +41,29 @@ export default function Captura() {
     }
   }
 
+  // Etiquetas de lo entendido. La clave es su texto: si cambia, la etiqueta vuelve a entrar.
+  const etiquetas: { clave: string; icono: ReactNode; texto: string; clase?: string }[] = [];
+  if (entendido) {
+    if (entendido.due_at) {
+      const cuando = describirCuando(entendido.due_at, entendido.has_time, new Date());
+      const icono = entendido.has_time ? <IconoReloj /> : <IconoCalendario />;
+      etiquetas.push({ clave: "cuando-" + cuando, icono, texto: cuando });
+    } else {
+      etiquetas.push({ clave: "bandeja", icono: <IconoBandeja />, texto: "Bandeja" });
+    }
+    if (entendido.important) {
+      etiquetas.push({ clave: "importante", icono: <IconoImportante />, texto: "Importante", clase: "acento" });
+    }
+  }
+
   return (
-    <main className="captura" data-tauri-drag-region>
+    <motion.main
+      className="captura"
+      data-tauri-drag-region
+      variants={ENTRADA_VENTANA}
+      initial="oculta"
+      animate={apertura}
+    >
       <div className="captura-fila">
         <input
           ref={input}
@@ -66,19 +85,49 @@ export default function Captura() {
             No se pudo guardar
           </span>
         ) : guardadas > 0 ? (
-          <span className="captura-aviso">✓ {guardadas}</span>
+          <motion.span
+            key={guardadas}
+            className="captura-aviso"
+            initial={{ scale: 1.5, opacity: 0.4 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={REBOTE}
+          >
+            ✓ {guardadas}
+          </motion.span>
         ) : null}
       </div>
-      <p className="previsualizacion">
-        {entendido ? (
-          <>
-            <span className="previsualizacion-titulo">{entendido.title}</span>
-            {" · "}
-            {entendido.due_at ? describirCuando(entendido.due_at, entendido.has_time, new Date()) : "Bandeja"}
-            {entendido.important && <span className="previsualizacion-importante"> · Importante</span>}
-          </>
-        ) : null}
-      </p>
-    </main>
+
+      <div className="previsualizacion">
+        <AnimatePresence initial={false}>
+          {entendido && (
+            <motion.span
+              key="titulo"
+              className="previsualizacion-titulo"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              {entendido.title}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {etiquetas.map((e) => (
+            <motion.span
+              key={e.clave}
+              layout
+              className={e.clase ? `chip ${e.clase}` : "chip"}
+              initial={{ opacity: 0, scale: 0.7, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.12 } }}
+              transition={REBOTE}
+            >
+              {e.icono}
+              {e.texto}
+            </motion.span>
+          ))}
+        </AnimatePresence>
+      </div>
+    </motion.main>
   );
 }

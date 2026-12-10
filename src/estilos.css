@@ -1,17 +1,24 @@
+/* Las ventanas son transparentes: el fondo lo pone macOS (Liquid Glass, en tauri.conf.json). */
+
 :root {
   --texto: #1d1d1f;
-  --fondo: #fbfbfa;
-  --suave: rgba(0, 0, 0, 0.45);
-  --linea: rgba(0, 0, 0, 0.08);
-  --seleccion: rgba(0, 0, 0, 0.055);
-  --acento: #e8590c;
-  --rojo: #d6336c;
+  --suave: rgba(29, 29, 31, 0.5);
+  --tenue: rgba(29, 29, 31, 0.32);
+  --linea: rgba(0, 0, 0, 0.07);
+  --relleno: rgba(0, 0, 0, 0.05);
+  --relleno-fuerte: rgba(0, 0, 0, 0.08);
+  --acento: #f2690d;
+  --acento-suave: rgba(242, 105, 13, 0.14);
+  --rojo: #e0315f;
+  --hecho: #2f9e5b;
+  --radio: 10px;
 
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   font-size: 14px;
   color: var(--texto);
-  background: var(--fondo);
+  background: transparent;
   color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
@@ -19,13 +26,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --texto: #f2f2f0;
-    --fondo: #1f1f1e;
-    --suave: rgba(255, 255, 255, 0.45);
+    --texto: #f5f5f3;
+    --suave: rgba(245, 245, 243, 0.55);
+    --tenue: rgba(245, 245, 243, 0.32);
     --linea: rgba(255, 255, 255, 0.09);
-    --seleccion: rgba(255, 255, 255, 0.07);
+    --relleno: rgba(255, 255, 255, 0.07);
+    --relleno-fuerte: rgba(255, 255, 255, 0.12);
     --acento: #ff8a3d;
-    --rojo: #f06595;
+    --acento-suave: rgba(255, 138, 61, 0.18);
+    --rojo: #ff6b8b;
+    --hecho: #4cc27b;
   }
 }
 
@@ -39,6 +49,11 @@ body,
   margin: 0;
   height: 100%;
   overflow: hidden;
+  background: transparent;
+}
+
+p {
+  margin: 0;
 }
 
 button {
@@ -51,14 +66,18 @@ button {
 }
 
 kbd {
-  font: inherit;
-  font-size: 12px;
+  display: inline-block;
+  min-width: 18px;
   padding: 1px 5px;
-  border: 1px solid var(--linea);
-  border-radius: 4px;
+  margin-right: 2px;
+  border-radius: 5px;
+  background: var(--relleno-fuerte);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
 }
 
-/* Panel */
+/* ───────── Panel ───────── */
 
 .panel {
   display: flex;
@@ -66,141 +85,258 @@ kbd {
   height: 100%;
 }
 
+.cabecera {
+  padding: 16px 16px 10px;
+}
+
+.fecha {
+  margin: 0 4px 10px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Control segmentado: el fondo de la pestaña activa se desliza (layoutId). */
 .pestañas {
   display: flex;
-  gap: 14px;
-  white-space: nowrap;
-  padding: 14px 18px 10px;
-  border-bottom: 1px solid var(--linea);
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--relleno);
 }
 
 .pestaña {
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  opacity: 0.35;
+  position: relative;
+  flex: 1;
+  padding: 5px 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--suave);
+  white-space: nowrap;
+  transition: color 0.15s;
 }
 
 .pestaña.activa {
-  opacity: 1;
+  color: var(--texto);
+}
+
+.pestaña-fondo {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--relleno-fuerte);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.pestaña-texto {
+  position: relative;
 }
 
 .cuenta {
-  margin-left: 6px;
-  font-size: 12px;
+  margin-left: 5px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--suave);
+  color: var(--tenue);
 }
 
-.lista {
+.contenido {
+  position: relative;
   flex: 1;
-  margin: 0;
-  padding: 6px 8px;
-  list-style: none;
+  min-height: 0;
+}
+
+.vista {
+  height: 100%;
   overflow-y: auto;
 }
 
+.lista {
+  position: relative; /* para las filas que salen (popLayout) */
+  margin: 0;
+  padding: 2px 10px 10px;
+  list-style: none;
+}
+
 .fila {
+  position: relative;
+  isolation: isolate; /* el resaltado (z-index: -1) queda dentro de la fila */
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 7px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: var(--radio);
 }
 
-.fila.seleccionada {
-  background: var(--seleccion);
+.fila:hover {
+  background: var(--relleno);
+}
+
+/* Resaltado de la fila seleccionada: se desliza de una fila a otra (layoutId). */
+.resaltado {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radio);
+  background: var(--relleno-fuerte);
 }
 
 .circulo {
   flex: none;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--suave);
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--tenue);
   border-radius: 50%;
-  font-size: 11px;
-  line-height: 15px;
-  text-align: center;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.circulo svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: white;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fila:hover .circulo {
+  border-color: var(--suave);
 }
 
 .importante .circulo {
   border-color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.hecha .circulo,
+.hecha:hover .circulo {
+  border-color: var(--hecho);
+  background: var(--hecho);
 }
 
 .titulo {
   flex: 1;
   min-width: 0;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.importante .titulo {
-  font-weight: 600;
+/* Tachado que recorre el título de izquierda a derecha. */
+.titulo-texto {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1.5px;
+  transition:
+    background-size 0.35s ease-out,
+    opacity 0.35s;
 }
 
-.hecha .titulo {
-  text-decoration: line-through;
+.hecha .titulo-texto {
+  background-size: 100% 1.5px;
   opacity: 0.45;
 }
 
-.hecha .circulo {
-  border-color: var(--suave);
-  background: var(--suave);
-  color: var(--fondo);
+.importante .titulo-texto {
+  font-weight: 600;
 }
 
 .etiqueta {
   flex: none;
-  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--relleno);
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--suave);
+  font-variant-numeric: tabular-nums;
 }
 
 .etiqueta.atrasada {
+  background: color-mix(in srgb, var(--rojo) 14%, transparent);
   color: var(--rojo);
 }
 
 .borrar {
   flex: none;
-  width: 18px;
-  font-size: 11px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   color: var(--suave);
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.borrar svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 .fila:hover .borrar {
-  visibility: visible;
+  opacity: 1;
+}
+
+.borrar:hover {
+  background: var(--relleno-fuerte);
+  color: var(--rojo);
 }
 
 .vacio {
-  flex: 1;
-  margin: 0;
-  padding: 24px 18px;
-  line-height: 1.8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 32px 24px;
+  text-align: center;
   color: var(--suave);
 }
 
+.vacio-titular {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--texto);
+}
+
+.vacio-atajo {
+  margin-top: 14px;
+  font-size: 12px;
+}
+
 .aviso-error {
-  margin: 8px 18px 0;
+  margin: 0 20px 8px;
   font-size: 12px;
   color: var(--rojo);
 }
 
 .ayuda {
-  padding: 8px 18px 10px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 9px 12px 11px;
   border-top: 1px solid var(--linea);
   font-size: 11px;
-  color: var(--suave);
+  color: var(--tenue);
 }
 
-/* Captura */
+/* ───────── Captura ───────── */
 
 .captura {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   height: 100%;
-  padding: 0 20px;
+  padding: 0 22px;
 }
 
 .captura-fila {
@@ -217,17 +353,20 @@ kbd {
   color: inherit;
   font: inherit;
   font-size: 22px;
-  font-weight: 400;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  caret-color: var(--acento);
 }
 
 .captura input::placeholder {
-  opacity: 0.4;
+  color: var(--tenue);
 }
 
 .captura-aviso {
   flex: none;
   font-size: 13px;
-  color: var(--suave);
+  font-weight: 600;
+  color: var(--hecho);
 }
 
 .captura-aviso.error {
@@ -235,20 +374,45 @@ kbd {
 }
 
 .previsualizacion {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   /* Reserva su línea aunque esté vacía, para que el campo no salte al escribir. */
-  min-height: 1.4em;
+  min-height: 22px;
   font-size: 13px;
   color: var(--suave);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .previsualizacion-titulo {
+  min-width: 0;
+  margin-right: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--texto);
 }
 
-.previsualizacion-importante {
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--relleno-fuerte);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chip.acento {
+  background: var(--acento-suave);
   color: var(--acento);
+}
+
+/* Si el sistema pide reducir movimiento, fuera también las transiciones de CSS. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

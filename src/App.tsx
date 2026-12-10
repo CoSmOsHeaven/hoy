@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { MotionConfig } from "motion/react-sync";
 import Captura from "./ventanas/Captura";
 import Panel from "./ventanas/Panel";
 
@@ -10,5 +11,6 @@ const vistas: Record<string, () => React.JSX.Element> = {
 
 export default function App() {
   const Vista = vistas[getCurrentWindow().label];
-  return Vista ? <Vista /> : null;
+  // reducedMotion="user": si el sistema pide reducir movimiento, las animaciones se quitan.
+  return <MotionConfig reducedMotion="user">{Vista ? <Vista /> : null}</MotionConfig>;
 }
