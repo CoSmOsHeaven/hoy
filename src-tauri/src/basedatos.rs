@@ -12,12 +12,20 @@ use tauri_plugin_sql::{Migration, MigrationKind, PluginConfig};
 pub const URL_BD: &str = "sqlite:hoy.db";
 
 fn migraciones() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "inicial: items y settings",
-        sql: include_str!("../migrations/001_inicial.sql"),
-        kind: MigrationKind::Up,
-    }]
+    vec![
+        Migration {
+            version: 1,
+            description: "inicial: items y settings",
+            sql: include_str!("../migrations/001_inicial.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "booleanos como 0/1",
+            sql: include_str!("../migrations/002_booleanos_0_1.sql"),
+            kind: MigrationKind::Up,
+        },
+    ]
 }
 
 pub fn plugin_sql<R: Runtime>() -> TauriPlugin<R, Option<PluginConfig>> {

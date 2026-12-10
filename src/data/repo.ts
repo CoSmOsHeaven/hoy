@@ -7,7 +7,7 @@ import Database from "@tauri-apps/plugin-sql";
 import { aIsoUtc } from "../core/fechas";
 import { nuevoId } from "../core/ids";
 import type { Item, NuevoItem } from "../core/item";
-import { filaAItem } from "./filas";
+import { filaAItem, valorASql } from "./filas";
 
 /** Debe coincidir con URL_BD en src-tauri/src/basedatos.rs. */
 const URL_BD = "sqlite:hoy.db";
@@ -22,7 +22,7 @@ function bd(): Promise<Database> {
 }
 
 async function escribir(sql: string, valores: unknown[]): Promise<void> {
-  await (await bd()).execute(sql, valores);
+  await (await bd()).execute(sql, valores.map(valorASql));
   await emit(EVENTO_CAMBIOS);
 }
 

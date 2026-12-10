@@ -1,6 +1,19 @@
 import type { Item } from "../core/item";
 
-/** Fila de SQLite → Item. SQLite no tiene booleanos de verdad: pueden llegar como 0/1. */
+// SQLite no tiene booleanos de verdad: se guardan como 0/1. Ojo: el plugin SQL de
+// Tauri guarda un booleano de JS como el texto 'true'/'false', así que hay que
+// convertirlos antes de escribir (valorASql) y leer con tolerancia (booleano).
+
+/** Valor de JS → valor para el plugin SQL. */
+export function valorASql(valor: unknown): unknown {
+  return typeof valor === "boolean" ? (valor ? 1 : 0) : valor;
+}
+
+function booleano(v: unknown): boolean {
+  return v === true || v === 1 || v === "1" || v === "true";
+}
+
+/** Fila de SQLite → Item. */
 export function filaAItem(fila: Record<string, unknown>): Item {
   const texto = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return {
@@ -8,10 +21,10 @@ export function filaAItem(fila: Record<string, unknown>): Item {
     title: String(fila.title),
     notes: texto(fila.notes),
     due_at: texto(fila.due_at),
-    has_time: Boolean(fila.has_time),
+    has_time: booleano(fila.has_time),
     tz: String(fila.tz),
-    important: Boolean(fila.important),
-    insistent: Boolean(fila.insistent),
+    important: booleano(fila.important),
+    insistent: booleano(fila.insistent),
     rrule: texto(fila.rrule),
     snoozed_until: texto(fila.snoozed_until),
     completed_at: texto(fila.completed_at),
