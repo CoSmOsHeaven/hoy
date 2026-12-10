@@ -159,21 +159,35 @@ export default function Panel() {
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
 
   return (
-    <motion.main className="panel" variants={ENTRADA_VENTANA} initial="oculta" animate={apertura}>
+    <motion.main
+      className="panel"
+      variants={ENTRADA_VENTANA}
+      initial="oculta"
+      animate={apertura}
+      // Los botones no cogen el foco al hacer clic: el teclado lo lleva el panel entero
+      // (si no, salía el anillo de foco y Espacio "pulsaba" el botón enfocado).
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest("button")) e.preventDefault();
+      }}
+    >
       <header className="cabecera">
         <p className="fecha">{describirDia(ahora)}</p>
         {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
         <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>
           {VISTAS.map((v) => (
-            <button
+            <motion.button
               key={v.id}
+              // layout: el tamaño cambia de golpe y Motion anima la transición con
+              // transformaciones (FLIP), sin recalcular el layout en cada fotograma.
+              layout
+              transition={{ type: "spring", stiffness: 500, damping: 38 }}
               className={v.id === vista ? "pestaña activa" : "pestaña"}
               onClick={() => irA(v.id)}
               tabIndex={-1}
             >
               <span className="pestaña-nombre">{v.nombre}</span>
               {visibles[v.id].length > 0 && <span className="cuenta">{visibles[v.id].length}</span>}
-            </button>
+            </motion.button>
           ))}
         </nav>
       </header>

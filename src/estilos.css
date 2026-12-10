@@ -57,6 +57,7 @@ p {
 }
 
 button {
+  outline: none; /* el foco lo lleva el panel, no los botones */
   font: inherit;
   color: inherit;
   background: none;
@@ -97,7 +98,7 @@ kbd {
 }
 
 /* Pestañas como texto: la activa, grande, negrita y subrayada; las demás, pequeñas y grises.
-   Tamaño, grosor y color cambian con transición (la fuente del sistema es variable). */
+   El cambio de tamaño lo anima Motion (layout), no CSS: con CSS, la fila temblaba. */
 .pestañas {
   display: flex;
   align-items: baseline;
@@ -112,10 +113,7 @@ kbd {
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--tenue);
-  transition:
-    font-size 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-    font-weight 0.28s,
-    color 0.28s;
+  transition: color 0.25s;
 }
 
 .pestaña:hover {
