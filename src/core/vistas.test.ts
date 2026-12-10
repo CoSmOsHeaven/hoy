@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "./item";
-import { esAtrasado, itemsDeBandeja, itemsDeHoy } from "./vistas";
+import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "./vistas";
 
 // Los tests corren con TZ=Europe/Madrid (vite.config.ts). Hoy = 10 dic 2026, 12:00 en Madrid.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -34,6 +34,7 @@ const hoySinHora = item({ title: "hoy sin hora", due_at: "2026-12-09T23:00:00.00
 const hoy0930 = item({ title: "hoy 9:30", due_at: "2026-12-10T08:30:00.000Z", has_time: true });
 const hoy2330 = item({ title: "hoy 23:30", due_at: "2026-12-10T22:30:00.000Z", has_time: true });
 const mananaSinHora = item({ title: "mañana", due_at: "2026-12-10T23:00:00.000Z" });
+const lunes0900 = item({ title: "lunes 9:00", due_at: "2026-12-14T08:00:00.000Z", has_time: true });
 const bandejaVieja = item({ title: "bandeja vieja" });
 const bandejaNueva = item({ title: "bandeja nueva" });
 const hecha = item({ title: "hecha", completed_at: "2026-12-10T10:00:00.000Z" });
@@ -41,7 +42,7 @@ const borrada = item({ title: "borrada", deleted_at: "2026-12-10T10:00:00.000Z" 
 const hoyHecha = item({ title: "hoy hecha", due_at: hoy0930.due_at, has_time: true, completed_at: "x" });
 
 const todos = [
-  mananaSinHora, hoySinHora, hoy2330, bandejaNueva, hoy0930, ayerConHora,
+  lunes0900, mananaSinHora, hoySinHora, hoy2330, bandejaNueva, hoy0930, ayerConHora,
   hecha, ayerSinHora, borrada, bandejaVieja, hoyHecha,
 ];
 
@@ -69,5 +70,12 @@ describe("itemsDeHoy", () => {
 describe("itemsDeBandeja", () => {
   it("solo pendientes sin fecha, lo más reciente arriba", () => {
     expect(itemsDeBandeja(todos).map((i) => i.title)).toEqual(["bandeja nueva", "bandeja vieja"]);
+  });
+});
+
+describe("itemsProximos", () => {
+  it("pendientes de mañana en adelante, en orden cronológico", () => {
+    const futuraHecha = { ...lunes0900, id: "otra", completed_at: "2026-12-10T10:00:00.000Z" };
+    expect(itemsProximos([...todos, futuraHecha], ahora).map((i) => i.title)).toEqual(["mañana", "lunes 9:00"]);
   });
 });

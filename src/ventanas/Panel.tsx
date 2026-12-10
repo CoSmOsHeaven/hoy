@@ -2,11 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Item } from "../core/item";
-import { horaLocal } from "../core/formato";
-import { esAtrasado, itemsDeBandeja, itemsDeHoy } from "../core/vistas";
+import { describirCuando, horaLocal } from "../core/formato";
+import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "../core/vistas";
 import { repo } from "../data/repo";
 
-type Vista = "hoy" | "bandeja";
+type Vista = "hoy" | "bandeja" | "proximos";
+
+/** Pestañas en orden (Tab las recorre). */
+const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
+  { id: "hoy", nombre: "Hoy", vacia: "Nada para hoy." },
+  { id: "bandeja", nombre: "Bandeja", vacia: "La bandeja está vacía." },
+  { id: "proximos", nombre: "Próximos", vacia: "Nada en los próximos días." },
+];
 
 /** Lo completado se ve tachado este tiempo antes de desaparecer (y se puede deshacer). */
 const MS_ANTES_DE_DESAPARECER = 3000;
@@ -50,7 +57,11 @@ export default function Panel() {
       ...pendientes.filter((i) => !completando.has(i.id)),
       ...[...completando.values()].map((i) => ({ ...i, completed_at: null })),
     ];
-    return { hoy: itemsDeHoy(todos, ahora), bandeja: itemsDeBandeja(todos) };
+    return {
+      hoy: itemsDeHoy(todos, ahora),
+      bandeja: itemsDeBandeja(todos),
+      proximos: itemsProximos(todos, ahora),
+    };
   }, [pendientes, completando, ahora]);
 
   const lista = visibles[vista];
@@ -112,11 +123,14 @@ export default function Panel() {
           e.preventDefault();
           if (seleccionado) borrar(seleccionado);
           break;
-        case "Tab":
+        case "Tab": {
+          // Tab: siguiente pestaña; ⇧Tab: anterior.
           e.preventDefault();
-          setVista((v) => (v === "hoy" ? "bandeja" : "hoy"));
+          const paso = e.shiftKey ? VISTAS.length - 1 : 1;
+          setVista((v) => VISTAS[(VISTAS.findIndex((x) => x.id === v) + paso) % VISTAS.length].id);
           setSeleccion(0);
           break;
+        }
         case "Escape":
           invoke("cerrar_panel");
           break;
@@ -128,6 +142,7 @@ export default function Panel() {
 
   const pestaña = (v: Vista, nombre: string) => (
     <button
+      key={v}
       className={v === vista ? "pestaña activa" : "pestaña"}
       onClick={() => {
         setVista(v);
@@ -143,15 +158,14 @@ export default function Panel() {
   return (
     <main className="panel">
       <nav className="pestañas">
-        {pestaña("hoy", "Hoy")}
-        {pestaña("bandeja", "Bandeja")}
+        {VISTAS.map((v) => pestaña(v.id, v.nombre))}
       </nav>
 
       {error && <p className="aviso-error">No se pudo leer la base de datos: {error}</p>}
 
       {lista.length === 0 ? (
         <p className="vacio">
-          {vista === "hoy" ? "Nada para hoy." : "La bandeja está vacía."}
+          {VISTAS.find((v) => v.id === vista)?.vacia}
           <br />
           <kbd>⌃⌥Space</kbd> para capturar.
         </p>
@@ -185,8 +199,11 @@ export default function Panel() {
                 </button>
                 <span className="titulo">{item.title}</span>
                 {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
-                {item.has_time && item.due_at && (
-                  <span className="etiqueta">{horaLocal(item.due_at)}</span>
+                {item.due_at && vista === "proximos" ? (
+                  <span className="etiqueta">{describirCuando(item.due_at, item.has_time, ahora)}</span>
+                ) : (
+                  item.has_time &&
+                  item.due_at && <span className="etiqueta">{horaLocal(item.due_at)}</span>
                 )}
                 <button
                   className="borrar"

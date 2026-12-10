@@ -46,3 +46,11 @@ export function itemsDeBandeja(items: Item[]): Item[] {
     .filter((i) => pendiente(i) && i.due_at === null)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
+
+/** Vista Próximos: pendientes con fecha de mañana en adelante, en orden cronológico. */
+export function itemsProximos(items: Item[], ahora: Date): Item[] {
+  const finDeHoy = inicioDelDiaSiguiente(ahora);
+  return items
+    .filter((i) => pendiente(i) && i.due_at !== null && new Date(i.due_at) >= finDeHoy)
+    .sort(porFecha);
+}

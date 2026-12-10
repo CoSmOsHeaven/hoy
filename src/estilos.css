@@ -68,13 +68,14 @@ kbd {
 
 .pestañas {
   display: flex;
-  gap: 16px;
+  gap: 14px;
+  white-space: nowrap;
   padding: 14px 18px 10px;
   border-bottom: 1px solid var(--linea);
 }
 
 .pestaña {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
   opacity: 0.35;
