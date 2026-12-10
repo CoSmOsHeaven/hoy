@@ -1,0 +1,28 @@
+# Node / Vite
+node_modules/
+dist/
+*.log
+.vite/
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Bases de datos locales
+*.db
+*.sqlite
+*.sqlite-journal
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Sistema y editores
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code
+.claude/settings.local.json

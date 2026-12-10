@@ -1,0 +1,200 @@
+# App de tareas y recordatorios: documento de producto
+
+10 dic 2026 · Versión editable: <https://claude.ai/artifact/M9r7E7dGjpFyHjJh9RjvGc>
+
+## Visión
+
+Una app de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segundos con un atajo global y vives el día desde una única lista. La v1 es 100 % local y de un solo usuario. Sincronización y móvil llegan después, sin rehacer nada.
+
+La idea central es el **elemento único**. No hay tres apps (recordatorios, tareas, notas), hay un solo tipo de elemento que cambia según lo que le añadas:
+
+| Le pones… | Se comporta como… |
+| --- | --- |
+| Solo texto | Tarea, va a la Bandeja |
+| Texto + fecha (y hora opcional) | Recordatorio, aparece en Hoy y avisa |
+| Cualquiera de los dos + descripción | Lleva su nota en Markdown |
+
+Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cada meta tiene que dejar algo que se pueda usar de verdad.
+
+## Principios de producto
+
+1. **Capturar primero, organizar después.** Meter algo nunca puede costar más de 3 segundos ni pedir más de un campo.
+2. **El día se vive, no se planifica.** No hay ritual de planificación: lo que tiene fecha aparece solo en Hoy y lo que no se hizo sale como atrasado.
+3. **Nada de sobreinformación.** Tres vistas (Hoy, Bandeja, Próximos), sin proyectos, sin etiquetas, con una sola marca de prioridad.
+4. **Teclado primero.** Todo se puede hacer sin ratón. El ratón también funciona.
+5. **Local primero.** La app funciona entera sin conexión y los avisos nunca dependen de la red.
+
+## Alcance de la v1
+
+| Área | Qué incluye |
+| --- | --- |
+| Captura | Atajo global. Modal tipo Spotlight. Lenguaje natural en español ("mañana 10:00 llamar a Pepe !"). Previsualización de lo entendido antes de Enter. |
+| Prioridad | Una sola marca: importante sí/no, con `!` al escribir. |
+| Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora. Lo importante va destacado dentro de cada grupo. |
+| Otras vistas | Bandeja (sin fecha) y Próximos (fechas futuras). |
+| Avisos | Notificación con Hecho, +10 min y Mañana. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
+| Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
+| Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
+| Completadas | Se tachan, desaparecen a los pocos segundos y quedan en un historial. |
+| Notas | Descripción en Markdown dentro de cada elemento. |
+| Interfaz | Desplegable en la barra de menú para el día a día y ventana completa para Bandeja, Próximos e historial. Manejo completo con teclado. Estética minimal con personalidad. |
+| Datos | SQLite local. Sin cuenta, sin red. |
+
+## Fuera de la v1
+
+- **Sincronización** con backend propio (Supabase), con cuenta y login.
+- **App móvil** (iOS/Android).
+- **Despliegue y distribución**: firma, notarización, actualizaciones automáticas.
+- **Notas sueltas o diario**, sin tarea asociada.
+- **Repeticiones complejas**: "cada 2 semanas", "el último viernes del mes".
+- **IA para el parser** de fechas, como plan B de chrono.
+- **Proyectos, etiquetas, subtareas, compartir.** No están previstos ni para después.
+
+## Flujos principales
+
+### Captura
+
+1. Desde cualquier app, el atajo global abre el modal centrado, con el cursor ya en el campo.
+2. Escribes en lenguaje natural: `mañana 10:00 llamar a Pepe !`.
+3. Mientras escribes, debajo se ve lo entendido: "Llamar a Pepe · Mañana 10:00 · Importante".
+4. `Enter` guarda y cierra. `⌘Enter` guarda y deja el modal abierto para otra. `Tab` abre la descripción. `Esc` cancela.
+
+| Escribes | Resultado |
+| --- | --- |
+| `comprar pilas` | Tarea en la Bandeja |
+| `mañana comprar pilas` | Mañana, sin hora: avisa a la hora por defecto |
+| `viernes 17:30 dentista !` | Viernes 17:30, importante |
+| `en 20 min sacar la ropa` | Hoy, ahora + 20 min |
+| `cada lunes 9:00 reunión de equipo` | Semanal, lunes 9:00 |
+| `esta tarde revisar PR` | Hoy 16:00 (hora configurable para "esta tarde") |
+
+### Revisar el día
+
+1. Clic en el icono de la barra (o un atajo) despliega el panel con Hoy.
+2. Arriba, las atrasadas. Luego, lo que tiene hora. Al final, lo que no tiene hora.
+3. Flechas para moverse. `Espacio` marca como hecho, `E` edita, `P` pospone, `I` cambia importante, `Supr` borra.
+4. Un botón o atajo abre la ventana completa con Bandeja, Próximos e historial.
+
+### Aviso
+
+1. A su hora salta la notificación con tres acciones: **Hecho**, **+10 min** y **Mañana**.
+2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia.
+3. +10 min → se reprograma el aviso; la fecha original no cambia. Mañana → pasa a mañana a la misma hora (decisión provisional, ver preguntas abiertas).
+4. Si la ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
+
+## Modelo de datos
+
+Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settings`, guarda las opciones.
+
+### items
+
+| Campo | Tipo | Para qué |
+| --- | --- | --- |
+| `id` | UUID v7 (texto) | Lo genera la app, así que no hay choques entre dispositivos. |
+| `title` | texto | Lo que escribiste, ya sin la fecha ni el `!`. |
+| `notes` | texto, opcional | Descripción en Markdown. |
+| `due_at` | timestamp UTC, opcional | Cuándo toca. Vacío = Bandeja. |
+| `has_time` | booleano | Distingue "mañana" de "mañana a las 10". |
+| `tz` | texto | Zona horaria con la que se creó (Europe/Madrid). |
+| `important` | booleano | La marca `!`. |
+| `insistent` | booleano | Repite el aviso hasta que actúes. |
+| `rrule` | texto, opcional | Repetición en formato iCal: `FREQ=WEEKLY;BYDAY=MO`. |
+| `snoozed_until` | timestamp UTC, opcional | Próximo aviso si se pospuso. No cambia `due_at`. |
+| `completed_at` | timestamp UTC, opcional | Vacío = pendiente. |
+| `created_at` | timestamp UTC | Alta. |
+| `updated_at` | timestamp UTC | Se actualiza en cada cambio. La sincronización lo usa para saber qué cambió. |
+| `deleted_at` | timestamp UTC, opcional | Borrado lógico: la fila nunca se elimina. |
+
+### settings
+
+Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00), intervalo de insistencia (5 min), atajo global.
+
+### Reglas que se derivan
+
+- **Atrasado** = `due_at` anterior a hoy y `completed_at` vacío. Se calcula, no se guarda.
+- **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`.
+- **Próximo aviso** = `snoozed_until` si existe; si no, `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
+
+## Arquitectura y stack
+
+Tres capas: interfaz en React, lógica compartida en TypeScript puro y núcleo en Rust con SQLite. La interfaz solo toca los datos a través de la capa repo.
+
+```mermaid
+flowchart TB
+  subgraph UI["Interfaz · React + TypeScript"]
+    modal["Modal de captura"]
+    panel["Panel de la barra"]
+    win["Ventana completa"]
+  end
+  logic["Lógica compartida (TS puro)<br/>parser · orden de Hoy · repetición"]
+  repo["Capa repo<br/>único acceso a los datos"]
+  supa["Supabase (fase 2)"]
+  subgraph CORE["Núcleo · Rust (Tauri 2)"]
+    db["SQLite"]
+    sched["Programador de avisos"]
+    notif["Notificaciones macOS"]
+  end
+  UI --> logic
+  UI --> repo
+  repo -.-> supa
+  repo --> db
+  db --> sched --> notif
+```
+
+| Pieza | Elección | Por qué |
+| --- | --- | --- |
+| Contenedor de app | Tauri 2 | Binario ligero, atajos globales, barra de menú y notificaciones. Compila también para iOS/Android. |
+| Interfaz | React + TypeScript + Vite | Stack conocido. |
+| Base de datos | SQLite (plugin SQL de Tauri) | Local, sin servidor, con migraciones. |
+| Parser de fechas | chrono-node (es) + reglas propias | Instantáneo y sin conexión. Se puede probar con tests. |
+| Repetición | rrule.js | Estándar iCal. |
+| Tests | Vitest | Para la lógica compartida. |
+| Backend (fase 2) | Supabase | Postgres + login. |
+
+## Reglas de compatibilidad futura
+
+| # | Regla | Qué habilita después |
+| --- | --- | --- |
+| 1 | IDs UUID v7 generados en la app, nunca autoincrementales. | Varios dispositivos creando elementos sin choques. |
+| 2 | `created_at`, `updated_at` y `deleted_at` en cada fila. Borrar = marcar. | Saber qué cambió y qué se borró desde la última sincronización. |
+| 3 | Horas en UTC + `has_time` + `tz`. | Mismo elemento correcto en otro dispositivo o zona horaria. |
+| 4 | Repetición como RRULE (iCal). | Postgres, móvil y calendarios lo entienden sin traducción. |
+| 5 | Parser, orden de Hoy y repetición en TypeScript puro, sin Tauri ni SQL. | Reutilizarlos tal cual en el móvil. Se prueban con tests unitarios. |
+| 6 | Acceso a datos solo a través de una capa propia (`repo.items.*`). | Añadir la cola de sincronización sin tocar la interfaz. |
+| 7 | Migraciones numeradas desde el día 1, con tipos que también existan en Postgres. | Crear el esquema de Supabase espejo del local. |
+| 8 | Los avisos se recalculan siempre desde la base de datos local. | Cuando llegue un cambio sincronizado, basta con reprogramar. |
+
+Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, login y la cola de cambios pendientes de sincronizar.
+
+## Metas del MVP local
+
+| Meta | Qué se construye | Terminada cuando… |
+| --- | --- | --- |
+| **H0 · Esqueleto** | Proyecto Tauri 2 + React/TS. Icono en la barra de menú, sin icono en el Dock. Atajo global que abre una ventana vacía. SQLite con la migración 001. | El atajo abre y cierra el modal desde cualquier app. |
+| **H1 · Capturar y listar** | Modal de captura (solo texto). Capa `repo`. Panel Hoy/Bandeja. Marcar hecho y borrar. | Usas la app a diario como lista de tareas. |
+| **H2 · Lenguaje natural** | Parser con chrono-node (es) + reglas propias. Previsualización en vivo. Tests unitarios con los ejemplos. | Todos los ejemplos de la tabla de captura pasan sus tests. |
+| **H3 · Avisos** | Primero, la prueba de las notificaciones con acciones. Luego, el programador de avisos en Rust. Aviso a hora por defecto. | Un recordatorio avisa a su hora con la app en segundo plano. |
+| **H4 · Posponer e insistencia** | Acciones Hecho, +10 min y Mañana. Modo insistente. Pantalla de opciones. | Respondes a un aviso sin abrir la app. |
+| **H5 · Repetición** | Parser de "cada…" a RRULE. Siguiente ocurrencia al completar. Tests. | "cada lunes 9:00" se crea, avisa y se regenera. |
+| **H6 · Ventana y pulido** | Ventana completa (Bandeja, Próximos, historial). Todos los atajos. Estética final y modo oscuro. Arranque al iniciar sesión. | Cubre todo el alcance de la v1. |
+
+## Fases posteriores
+
+1. **Sincronización (Supabase).** Esquema Postgres espejo del local, login de un solo usuario y una cola de cambios en la capa `repo`. Gana el cambio más reciente por `updated_at`; los borrados viajan como `deleted_at`.
+2. **Despliegue.** Firma y notarización de Apple, y actualizaciones automáticas con el updater de Tauri.
+3. **Móvil.** Tauri 2 para iOS/Android, reutilizando parser, orden y repetición.
+
+## Riesgos y preguntas abiertas
+
+| Riesgo | Impacto | Plan |
+| --- | --- | --- |
+| El plugin de notificaciones de Tauri no da acciones en escritorio macOS. | El flujo de aviso pierde su gracia. | Probar al inicio de H3. Si falla: código nativo en Rust (UserNotifications) o una ventanita flotante propia. |
+| macOS duerme o cierra la app y se pierden avisos. | Avisos que no llegan. | Al despertar o arrancar, recalcular desde la base de datos y lanzar los vencidos. |
+| chrono-node no cubre bien algunas expresiones en español. | Fechas mal entendidas. | Previsualización, reglas propias y tests con frases reales. |
+| `⌘⇧N` lo usa Finder para "Nueva carpeta". | El atajo pisa otra función. | Atajo configurable. Elegir uno libre por defecto. |
+
+- [ ] Nombre de la app ("Hoy" es provisional).
+- [ ] Atajo por defecto.
+- [ ] Intervalo por defecto del modo insistente (propuesta: 5 min).
+- [ ] ¿"Mañana" usa la misma hora o la hora por defecto?
