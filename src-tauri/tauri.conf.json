@@ -15,13 +15,22 @@
         "label": "panel",
         "title": "Hoy",
         "url": "index.html",
-        "width": 340,
-        "height": 440,
+        "width": 360,
+        "height": 480,
         "visible": false,
         "decorations": false,
         "resizable": false,
         "alwaysOnTop": true,
-        "skipTaskbar": true
+        "skipTaskbar": true,
+        "transparent": true,
+        "shadow": true,
+        "windowEffects": {
+          "effects": [
+            "liquidGlassRegular"
+          ],
+          "state": "active",
+          "radius": 16
+        }
       },
       {
         "label": "captura",
@@ -35,12 +44,22 @@
         "resizable": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "visibleOnAllWorkspaces": true
+        "visibleOnAllWorkspaces": true,
+        "transparent": true,
+        "shadow": true,
+        "windowEffects": {
+          "effects": [
+            "liquidGlassRegular"
+          ],
+          "state": "active",
+          "radius": 16
+        }
       }
     ],
     "security": {
       "csp": null
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,
