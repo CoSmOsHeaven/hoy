@@ -245,6 +245,29 @@ export default function Panel() {
           e.preventDefault();
           if (seleccionado) borrar(seleccionado);
           break;
+        case "i":
+        case "I":
+        case "!":
+          // Marca o quita "importante" (lo insistente sigue siéndolo: se elige al capturar con !!).
+          e.preventDefault();
+          if (seleccionado && vista !== "hechas") repo.items.editar(seleccionado.id, { important: !seleccionado.important });
+          break;
+        case "n":
+        case "N":
+          if (e.metaKey) {
+            e.preventDefault();
+            invoke("abrir_captura");
+          }
+          break;
+        case "1":
+        case "2":
+        case "3":
+        case "4":
+          if (e.metaKey) {
+            e.preventDefault();
+            irA(VISTAS[Number(e.key) - 1].id);
+          }
+          break;
         case "Tab": {
           e.preventDefault();
           const paso = e.shiftKey ? VISTAS.length - 1 : 1;

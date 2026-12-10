@@ -96,6 +96,16 @@ pub fn cambiar_atajo<R: Runtime>(app: AppHandle<R>, atajo: String) -> Result<(),
     }
 }
 
+/// ⌘N desde el panel: abre la captura (el panel se cierra solo al perder el foco).
+#[tauri::command]
+pub fn abrir_captura<R: Runtime>(app: AppHandle<R>) {
+    if let Some(ventana) = app.get_webview_window(VENTANA_CAPTURA)
+        && !ventana.is_visible().unwrap_or(false)
+    {
+        alternar(&app);
+    }
+}
+
 /// Tab en la captura abre las notas: la ventana crece para el campo de texto.
 #[tauri::command]
 pub fn ajustar_captura<R: Runtime>(app: AppHandle<R>, con_notas: bool) {

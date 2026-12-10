@@ -40,7 +40,7 @@ function marcadores(n: number, desde = 1): string[] {
 /** Cambia campos de un elemento y actualiza updated_at (la sincronización se guiará por él). */
 function actualizar(
   id: string,
-  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at" | "has_time" | "title" | "notes">>,
+  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at" | "has_time" | "title" | "notes" | "important">>,
 ) {
   const columnas = Object.keys(campos) as (keyof typeof campos)[];
   const [pUpdated, pId, ...pCampos] = marcadores(columnas.length + 2);
@@ -126,7 +126,7 @@ export const repo = {
     },
 
     /** Cambia el título o las notas (vista de detalle). */
-    editar: (id: string, campos: Partial<Pick<Item, "title" | "notes">>) => actualizar(id, campos),
+    editar: (id: string, campos: Partial<Pick<Item, "title" | "notes" | "important">>) => actualizar(id, campos),
 
     /** +N min: vuelve a avisar dentro de N minutos sin cambiar su fecha. */
     posponer: (id: string, minutos: number) => actualizar(id, posponer(new Date(), minutos)),
