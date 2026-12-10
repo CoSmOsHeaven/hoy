@@ -49,7 +49,7 @@ Cada caso lleva quién, qué hace y cómo se sabe que funciona.
 
 1. En el Mac nuevo activas Halo Cloud con el mismo email y usas el enlace.
 2. El Mac nuevo dice "Apruébalo desde otro dispositivo" y enseña un código corto de verificación.
-3. En el primer Mac aparece una petición ("MacBook de Rubén quiere unirse") con el mismo código. Si coinciden, la apruebas.
+3. En el primer Mac aparece una petición ("MacBook Air quiere unirse") con el mismo código. Si coinciden, la apruebas.
 4. El primer Mac le pasa la llave al nuevo de forma cifrada, y los datos se fusionan (CU5).
 
 **Funciona si:**
@@ -134,7 +134,7 @@ Borras una tarea en el Mac A y desaparece del Mac B.
 
 ### CU11 · Ver y desconectar un dispositivo
 
-1. En Opciones → Halo Cloud → Dispositivos ves "MacBook de Rubén · hace 2 min" e "iMac · hace 3 días".
+1. En Opciones → Halo Cloud → Dispositivos ves "MacBook Air · hace 2 min" e "iMac · hace 3 días".
 2. Desconectas el iMac, que has perdido.
 3. La llave cambia, y los demás dispositivos reciben la nueva sin que hagas nada.
 
