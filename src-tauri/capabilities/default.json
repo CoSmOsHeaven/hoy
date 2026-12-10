@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Permisos del panel y de la ventana de captura",
   "windows": [
-    "panel"
+    "panel",
+    "captura"
   ],
   "permissions": [
     "core:default"

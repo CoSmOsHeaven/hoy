@@ -1,9 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import Captura from "./ventanas/Captura";
 import Panel from "./ventanas/Panel";
 
 // Todas las ventanas cargan el mismo index.html; cada una pinta lo suyo según su label.
 const vistas: Record<string, () => React.JSX.Element> = {
   panel: Panel,
+  captura: Captura,
 };
 
 export default function App() {

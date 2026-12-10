@@ -43,3 +43,25 @@ body,
   margin: 0;
   opacity: 0.55;
 }
+
+.captura {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 20px;
+}
+
+.captura input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.captura input::placeholder {
+  opacity: 0.4;
+}
