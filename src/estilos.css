@@ -368,6 +368,14 @@ kbd {
     opacity 0.35s;
 }
 
+/* Se repite: un icono discreto junto al título; el nombre de la regla sale al pasar por encima. */
+.repite {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-left: 6px;
+  color: var(--tenue);
+}
+
 .hecha .titulo-texto {
   background-size: 100% 1.5px;
   opacity: 0.45;

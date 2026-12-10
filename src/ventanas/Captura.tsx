@@ -5,7 +5,8 @@ import { describirCuando } from "../core/formato";
 import { interpretar } from "../core/lenguaje";
 import { OPCIONES_POR_DEFECTO, type Opciones } from "../core/opciones";
 import { repo } from "../data/repo";
-import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj } from "./iconos";
+import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj, IconoRepetir } from "./iconos";
+import { deRrule, describirRepeticion } from "../core/repeticion";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
@@ -36,9 +37,9 @@ export default function Captura() {
 
   async function guardar(seguir: boolean) {
     if (!entendido) return;
-    const { title, due_at, has_time, important, insistent } = entendido;
+    const { title, due_at, has_time, important, insistent, rrule } = entendido;
     try {
-      await repo.items.crear({ title, due_at, has_time, important, insistent });
+      await repo.items.crear({ title, due_at, has_time, important, insistent, rrule });
       setTexto("");
       setError(null);
       if (seguir) setGuardadas((n) => n + 1);
@@ -57,6 +58,11 @@ export default function Captura() {
       etiquetas.push({ clave: "cuando-" + cuando, icono, texto: cuando });
     } else {
       etiquetas.push({ clave: "bandeja", icono: <IconoBandeja />, texto: "Bandeja" });
+    }
+    const regla = entendido.rrule ? deRrule(entendido.rrule) : null;
+    if (regla) {
+      const texto = describirRepeticion(regla);
+      etiquetas.push({ clave: "repite-" + texto, icono: <IconoRepetir />, texto });
     }
     if (entendido.insistent) {
       etiquetas.push({ clave: "insistente", icono: <IconoInsistente />, texto: "Insistente", clase: "acento" });

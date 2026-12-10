@@ -9,6 +9,7 @@ import { nuevoId } from "../core/ids";
 import type { Item, NuevoItem } from "../core/item";
 import { ajustesDesdeOpciones, opcionesDesdeAjustes, type Opciones } from "../core/opciones";
 import { aManana, posponer } from "../core/posponer";
+import { deRrule, siguienteOcurrencia } from "../core/repeticion";
 import { filaAItem, valorASql } from "./filas";
 
 /** Debe coincidir con URL_BD en src-tauri/src/basedatos.rs. */
@@ -91,7 +92,29 @@ export const repo = {
       return filas[0] ? filaAItem(filas[0]) : null;
     },
 
-    completar: (id: string) => actualizar(id, { completed_at: aIsoUtc(new Date()) }),
+    /**
+     * Completa un elemento. Si se repite, crea la siguiente ocurrencia (una fila nueva:
+     * la completada queda en el historial) y devuelve su id, para poder deshacerlo.
+     */
+    async completar(id: string): Promise<string | null> {
+      const item = await repo.items.obtener(id);
+      if (!item || item.completed_at || item.deleted_at) return null; // ya hecho (p. ej. desde el aviso y el panel)
+      const ahora = new Date();
+      await actualizar(id, { completed_at: aIsoUtc(ahora) });
+
+      const regla = item.rrule ? deRrule(item.rrule) : null;
+      if (!regla || !item.due_at) return null;
+      const siguiente = await repo.items.crear({
+        title: item.title,
+        notes: item.notes,
+        due_at: aIsoUtc(siguienteOcurrencia(regla, new Date(item.due_at), item.has_time, ahora)),
+        has_time: item.has_time,
+        important: item.important,
+        insistent: item.insistent,
+        rrule: item.rrule,
+      });
+      return siguiente.id;
+    },
 
     /** +N min: vuelve a avisar dentro de N minutos sin cambiar su fecha. */
     posponer: (id: string, minutos: number) => actualizar(id, posponer(new Date(), minutos)),
@@ -102,8 +125,11 @@ export const repo = {
       await actualizar(id, aManana(new Date(), horaManana));
     },
 
-    /** Deshace "completar". */
-    reabrir: (id: string) => actualizar(id, { completed_at: null }),
+    /** Deshace "completar"; si se creó la siguiente ocurrencia, la borra. */
+    async reabrir(id: string, siguienteId?: string | null): Promise<void> {
+      if (siguienteId) await repo.items.borrar(siguienteId);
+      await actualizar(id, { completed_at: null });
+    },
 
     /** Borrado lógico: la fila se queda con deleted_at (regla 2). */
     borrar: (id: string) => actualizar(id, { deleted_at: aIsoUtc(new Date()) }),

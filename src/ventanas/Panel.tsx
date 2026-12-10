@@ -6,6 +6,8 @@ import { describirCuando, describirDia, horaLocal } from "../core/formato";
 import { esAtrasado, itemsDeBandeja, itemsDeHoy, itemsProximos } from "../core/vistas";
 import { teclasDeAtajo } from "../core/atajos";
 import { OPCIONES_POR_DEFECTO } from "../core/opciones";
+import { deRrule, describirRepeticion } from "../core/repeticion";
+import { IconoRepetir } from "./iconos";
 import { repo } from "../data/repo";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
@@ -50,6 +52,8 @@ export default function Panel() {
   /** Elemento del aviso pulsado: al abrirse, el panel va a su pestaña y lo selecciona. */
   const [enfocarId, setEnfocarId] = useState<string | null>(null);
   const temporizadores = useRef(new Map<string, number>());
+  /** Completar devuelve la siguiente ocurrencia de lo que se repite: deshacer la borra. */
+  const siguientes = useRef(new Map<string, Promise<string | null>>());
   const filas = useRef(new Map<string, HTMLLIElement>());
 
   const cargar = useCallback(() => {
@@ -145,7 +149,9 @@ export default function Panel() {
       clearTimeout(temporizador);
       temporizadores.current.delete(item.id);
       quitarDeCompletando(item.id);
-      await repo.items.reabrir(item.id);
+      const siguiente = await siguientes.current.get(item.id);
+      siguientes.current.delete(item.id);
+      await repo.items.reabrir(item.id, siguiente);
       return;
     }
     setCompletando((m) => new Map(m).set(item.id, item));
@@ -154,10 +160,13 @@ export default function Panel() {
       item.id,
       window.setTimeout(() => {
         temporizadores.current.delete(item.id);
+        siguientes.current.delete(item.id);
         quitarDeCompletando(item.id);
       }, MS_ANTES_DE_DESAPARECER),
     );
-    await repo.items.completar(item.id);
+    const completado = repo.items.completar(item.id);
+    siguientes.current.set(item.id, completado);
+    await completado;
   }, []);
 
   const borrar = useCallback((item: Item) => repo.items.borrar(item.id), []);
@@ -348,6 +357,7 @@ interface PropsFila {
 function Fila(props: PropsFila) {
   const { item, vista, ahora, seleccionada, hecha, alSeleccionar, alAlternarHecho, alBorrar, refFila, ref } = props;
   const clases = ["fila", hecha && "hecha", item.important && "importante"].filter(Boolean).join(" ");
+  const regla = item.rrule ? deRrule(item.rrule) : null;
   const etiqueta =
     item.due_at && vista === "proximos"
       ? describirCuando(item.due_at, item.has_time, ahora)
@@ -392,6 +402,11 @@ function Fila(props: PropsFila) {
       </motion.button>
       <span className="titulo">
         <span className="titulo-texto">{item.title}</span>
+        {regla && (
+          <span className="repite" title={describirRepeticion(regla)} aria-label={describirRepeticion(regla)}>
+            <IconoRepetir />
+          </span>
+        )}
       </span>
       {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
       {item.snoozed_until && new Date(item.snoozed_until) > ahora && (

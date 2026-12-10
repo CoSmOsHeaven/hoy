@@ -56,3 +56,13 @@ export function IconoInsistente() {
     </svg>
   );
 }
+
+/** Dos flechas en bucle: se repite. */
+export function IconoRepetir() {
+  return (
+    <svg {...base}>
+      <path d="M3 7.5V7a3 3 0 0 1 3-3h6.5M10.5 2l2 2-2 2" />
+      <path d="M13 8.5V9a3 3 0 0 1-3 3H3.5M5.5 14l-2-2 2-2" />
+    </svg>
+  );
+}
