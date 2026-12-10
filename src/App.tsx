@@ -3,6 +3,7 @@ import { MotionConfig } from "motion/react-sync";
 import Captura from "./ventanas/Captura";
 import Opciones from "./ventanas/Opciones";
 import Panel from "./ventanas/Panel";
+import { useTinte } from "./ventanas/useTinte";
 
 // Todas las ventanas cargan el mismo index.html; cada una pinta lo suyo según su label.
 const vistas: Record<string, () => React.JSX.Element> = {
@@ -13,6 +14,7 @@ const vistas: Record<string, () => React.JSX.Element> = {
 
 export default function App() {
   const Vista = vistas[getCurrentWindow().label];
+  useTinte();
   // reducedMotion="user": si el sistema pide reducir movimiento, las animaciones se quitan.
   return <MotionConfig reducedMotion="user">{Vista ? <Vista /> : null}</MotionConfig>;
 }

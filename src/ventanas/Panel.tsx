@@ -8,6 +8,8 @@ import { teclasDeAtajo } from "../core/atajos";
 import { OPCIONES_POR_DEFECTO } from "../core/opciones";
 import { repo } from "../data/repo";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
+import Amanecer from "./Amanecer";
+import LineaDelDia from "./LineaDelDia";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "bandeja" | "proximos";
@@ -77,6 +79,12 @@ export default function Panel() {
     };
   }, [cargar]);
 
+  // El reloj avanza aunque no cambie nada (la línea del día, lo atrasado…).
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAhora(new Date()), 60_000);
+    return () => clearInterval(intervalo);
+  }, []);
+
   // Las vistas se calculan en src/core. Lo que se está completando sigue en su sitio, tachado.
   const visibles = useMemo(() => {
     const todos = [
@@ -141,6 +149,7 @@ export default function Panel() {
       return;
     }
     setCompletando((m) => new Map(m).set(item.id, item));
+    invoke("toque_haptico");
     temporizadores.current.set(
       item.id,
       window.setTimeout(() => {
@@ -221,6 +230,10 @@ export default function Panel() {
     >
       <header className="cabecera">
         <p className="fecha">{describirDia(ahora)}</p>
+        <LineaDelDia
+          items={visibles.hoy.filter((i) => !esAtrasado(i, ahora) && !completando.has(i.id))}
+          ahora={ahora}
+        />
         {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
         <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>
           {VISTAS.map((v) => (
@@ -260,6 +273,7 @@ export default function Panel() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0, transition: { delay: 0.05 } }}
               >
+                {vista === "hoy" && <Amanecer />}
                 <p className="vacio-titular">{titularVacio}</p>
                 <p>{textoVacio}</p>
                 <p className="vacio-atajo">

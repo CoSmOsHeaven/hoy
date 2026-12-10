@@ -54,6 +54,12 @@ body,
   background: transparent;
 }
 
+/* Tinte del cristal según la hora (useTinte): casi imperceptible. */
+#root {
+  background: var(--tinte, transparent);
+  transition: background-color 2s;
+}
+
 p {
   margin: 0;
 }
@@ -93,10 +99,111 @@ kbd {
 }
 
 .fecha {
-  margin-bottom: 6px;
+  margin-bottom: 2px;
   font-size: 12px;
   font-weight: 500;
   color: var(--suave);
+}
+
+/* Línea del día: lo pasado, el sol en la hora actual y una marca por cada cosa con hora. */
+.linea-dia {
+  position: relative;
+  height: 26px;
+  margin: 0 4px 8px;
+}
+
+.linea-dia-pista {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--relleno-fuerte);
+  overflow: hidden;
+}
+
+.linea-dia-pasado {
+  height: 100%;
+  background: var(--tenue);
+}
+
+.linea-dia-marca {
+  position: absolute;
+  top: 8px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--suave);
+  transform-origin: center;
+}
+
+.linea-dia-marca::before {
+  /* Zona de ratón más ancha que la marca. */
+  content: "";
+  position: absolute;
+  inset: -6px -5px;
+}
+
+.linea-dia-marca.importante {
+  background: var(--acento);
+}
+
+.linea-dia-marca.pasada {
+  opacity: 0.45;
+}
+
+.linea-dia-sol {
+  position: absolute;
+  top: 9px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 0 2px var(--acento-suave);
+}
+
+.linea-dia-brillo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--acento);
+}
+
+.linea-dia-etiqueta {
+  position: absolute;
+  bottom: 18px;
+  max-width: 220px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--relleno-fuerte);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.linea-dia-hora {
+  position: absolute;
+  top: 17px;
+  font-size: 9.5px;
+  color: var(--tenue);
+  font-variant-numeric: tabular-nums;
+}
+
+.linea-dia-hora.inicio {
+  left: 0;
+}
+
+.linea-dia-hora.fin {
+  right: 0;
 }
 
 /* Pestañas como texto: la activa, grande, negrita y subrayada; las demás, pequeñas y grises.
@@ -331,6 +438,24 @@ kbd {
   padding: 0 32px 24px;
   text-align: center;
   color: var(--suave);
+}
+
+.amanecer {
+  width: 64px;
+  height: 40px;
+  margin-bottom: 10px;
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.amanecer circle {
+  fill: var(--acento-suave);
+}
+
+.amanecer-horizonte {
+  stroke: var(--tenue);
 }
 
 .vacio-titular {
