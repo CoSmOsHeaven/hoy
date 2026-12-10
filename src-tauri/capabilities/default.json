@@ -11,6 +11,7 @@
     "core:default",
     "sql:default",
     "autostart:default",
+    "opener:default",
     "sql:allow-execute",
     "core:window:allow-start-dragging"
   ]

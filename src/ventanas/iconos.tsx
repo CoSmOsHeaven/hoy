@@ -66,3 +66,12 @@ export function IconoRepetir() {
     </svg>
   );
 }
+
+/** Unas líneas de texto: tiene notas. */
+export function IconoNotas() {
+  return (
+    <svg {...base}>
+      <path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h5.5" />
+    </svg>
+  );
+}

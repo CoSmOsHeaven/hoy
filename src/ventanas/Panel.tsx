@@ -15,7 +15,8 @@ import {
 import { teclasDeAtajo } from "../core/atajos";
 import { OPCIONES_POR_DEFECTO } from "../core/opciones";
 import { deRrule, describirRepeticion } from "../core/repeticion";
-import { IconoRepetir } from "./iconos";
+import { IconoNotas, IconoRepetir } from "./iconos";
+import Detalle from "./Detalle";
 import { repo } from "../data/repo";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
@@ -61,6 +62,8 @@ export default function Panel() {
   const [atajo, setAtajo] = useState(OPCIONES_POR_DEFECTO.atajo);
   /** Elemento del aviso pulsado: al abrirse, el panel va a su pestaña y lo selecciona. */
   const [enfocarId, setEnfocarId] = useState<string | null>(null);
+  /** Elemento abierto en detalle (Enter o doble clic), o null si se ve la lista. */
+  const [detalleId, setDetalleId] = useState<string | null>(null);
   const temporizadores = useRef(new Map<string, number>());
   /** Completar devuelve la siguiente ocurrencia de lo que se repite: deshacer la borra. */
   const siguientes = useRef(new Map<string, Promise<string | null>>());
@@ -133,6 +136,23 @@ export default function Panel() {
   }, [enfocarId, visibles, vista]);
 
   const lista = visibles[vista];
+  const enDetalle =
+    detalleId === null
+      ? null
+      : (completando.get(detalleId) ??
+        pendientes.find((i) => i.id === detalleId) ??
+        hechos.find((i) => i.id === detalleId) ??
+        null);
+  const cerrarDetalle = useCallback(() => {
+    setDetalleId(null);
+    // El foco vuelve al panel para que funcionen sus teclas.
+    (document.activeElement as HTMLElement | null)?.blur();
+  }, []);
+
+  // Al ocultar el panel se vuelve a la lista.
+  useEffect(() => {
+    if (apertura === "oculta") setDetalleId(null);
+  }, [apertura]);
   const seleccionado = lista[Math.min(seleccion, lista.length - 1)];
 
   useEffect(() => {
@@ -192,7 +212,12 @@ export default function Panel() {
   // Teclado: ↑↓ moverse, Espacio hecho, ⌫/Supr borrar, Tab/⇧Tab cambiar de vista, Esc cerrar.
   useEffect(() => {
     function alPulsar(e: KeyboardEvent) {
+      if (detalleId) return; // el detalle lleva su propio teclado
       switch (e.key) {
+        case "Enter":
+          e.preventDefault();
+          if (seleccionado) setDetalleId(seleccionado.id);
+          break;
         case "ArrowDown":
           e.preventDefault();
           setSeleccion((s) => Math.min(s + 1, lista.length - 1));
@@ -239,7 +264,7 @@ export default function Panel() {
     }
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [lista.length, seleccionado, vista, alternar, borrar, irA]);
+  }, [lista.length, seleccionado, vista, alternar, borrar, irA, detalleId]);
 
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
 
@@ -287,71 +312,87 @@ export default function Panel() {
 
       <div className="contenido">
         <AnimatePresence mode="wait" initial={false} custom={sentido}>
-          <motion.div
-            key={vista}
-            className="vista"
-            custom={sentido}
-            variants={CAMBIO_DE_VISTA}
-            initial="entra"
-            animate="quieta"
-            exit="sale"
-          >
-            {lista.length === 0 ? (
-              <motion.div
-                className="vacio"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0, transition: { delay: 0.05 } }}
-              >
-                {vista === "hoy" && <Amanecer />}
-                <p className="vacio-titular">{titularVacio}</p>
-                <p>{textoVacio}</p>
-                <p className="vacio-atajo">
-                  {teclasDeAtajo(atajo).map((tecla) => (
-                    <kbd key={tecla}>{tecla}</kbd>
-                  ))}{" "}
-                  para capturar
-                </p>
-              </motion.div>
-            ) : (
-              <ul className="lista">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {lista.flatMap((item, i) => {
-                    const fila = (
-                      <Fila
-                        key={item.id}
-                        item={item}
-                        vista={vista}
-                        ahora={ahora}
-                        seleccionada={item === seleccionado}
-                        hecha={vista === "hechas" || completando.has(item.id)}
-                        alSeleccionar={() => setSeleccion(i)}
-                        alAlternarHecho={() => alternar(item)}
-                        alBorrar={() => borrar(item)}
-                        refFila={(el) => {
-                          if (el) filas.current.set(item.id, el);
-                          else filas.current.delete(item.id);
-                        }}
-                      />
-                    );
-                    // Hechas va agrupada por el día en que se completó.
-                    const dia = vista === "hechas" ? diaDeCompletado(item) : null;
-                    if (!dia || (i > 0 && diaDeCompletado(lista[i - 1]) === dia)) return [fila];
-                    return [
-                      <motion.li key={"dia-" + dia} className="grupo" layout="position" exit={{ opacity: 0 }}>
-                        {describirDiaPasado(new Date(item.completed_at!), ahora)}
-                      </motion.li>,
-                      fila,
-                    ];
-                  })}
-                </AnimatePresence>
-              </ul>
-            )}
-          </motion.div>
+          {enDetalle ? (
+            <Detalle key={"detalle-" + enDetalle.id} item={enDetalle} ahora={ahora} alCerrar={cerrarDetalle} />
+          ) : (
+            <motion.div
+              key={vista}
+              className="vista"
+              custom={sentido}
+              variants={CAMBIO_DE_VISTA}
+              initial="entra"
+              animate="quieta"
+              exit="sale"
+            >
+              {lista.length === 0 ? (
+                <motion.div
+                  className="vacio"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0, transition: { delay: 0.05 } }}
+                >
+                  {vista === "hoy" && <Amanecer />}
+                  <p className="vacio-titular">{titularVacio}</p>
+                  <p>{textoVacio}</p>
+                  <p className="vacio-atajo">
+                    {teclasDeAtajo(atajo).map((tecla) => (
+                      <kbd key={tecla}>{tecla}</kbd>
+                    ))}{" "}
+                    para capturar
+                  </p>
+                </motion.div>
+              ) : (
+                <ul className="lista">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {lista.flatMap((item, i) => {
+                      const fila = (
+                        <Fila
+                          key={item.id}
+                          item={item}
+                          vista={vista}
+                          ahora={ahora}
+                          seleccionada={item === seleccionado}
+                          hecha={vista === "hechas" || completando.has(item.id)}
+                          alSeleccionar={() => setSeleccion(i)}
+                          alAbrir={() => setDetalleId(item.id)}
+                          alAlternarHecho={() => alternar(item)}
+                          alBorrar={() => borrar(item)}
+                          refFila={(el) => {
+                            if (el) filas.current.set(item.id, el);
+                            else filas.current.delete(item.id);
+                          }}
+                        />
+                      );
+                      // Hechas va agrupada por el día en que se completó.
+                      const dia = vista === "hechas" ? diaDeCompletado(item) : null;
+                      if (!dia || (i > 0 && diaDeCompletado(lista[i - 1]) === dia)) return [fila];
+                      return [
+                        <motion.li key={"dia-" + dia} className="grupo" layout="position" exit={{ opacity: 0 }}>
+                          {describirDiaPasado(new Date(item.completed_at!), ahora)}
+                        </motion.li>,
+                        fila,
+                      ];
+                    })}
+                  </AnimatePresence>
+                </ul>
+              )}
+            </motion.div>
+          )}
         </AnimatePresence>
       </div>
 
       <footer className="ayuda">
-        {vista === "hechas" ? (
+        {enDetalle ? (
+          <>
+            <span>
+              <kbd>Esc</kbd> volver
+            </span>
+            <span>
+              <kbd>⌘</kbd>
+              <kbd>↩</kbd> listo
+            </span>
+            <span>clic en las notas para editarlas</span>
+          </>
+        ) : vista === "hechas" ? (
           <span>
             <kbd>Espacio</kbd> reabrir
           </span>
@@ -368,12 +409,19 @@ export default function Panel() {
             </span>
           </>
         )}
-        <span>
-          <kbd>⌫</kbd> borrar
-        </span>
-        <span>
-          <kbd>Tab</kbd> vista
-        </span>
+        {!enDetalle && (
+          <>
+            <span>
+              <kbd>↩</kbd> abrir
+            </span>
+            <span>
+              <kbd>⌫</kbd> borrar
+            </span>
+            <span>
+              <kbd>Tab</kbd> vista
+            </span>
+          </>
+        )}
       </footer>
     </motion.main>
   );
@@ -386,6 +434,7 @@ interface PropsFila {
   seleccionada: boolean;
   hecha: boolean;
   alSeleccionar: () => void;
+  alAbrir: () => void;
   alAlternarHecho: () => void;
   alBorrar: () => void;
   refFila: (el: HTMLLIElement | null) => void;
@@ -394,7 +443,8 @@ interface PropsFila {
 }
 
 function Fila(props: PropsFila) {
-  const { item, vista, ahora, seleccionada, hecha, alSeleccionar, alAlternarHecho, alBorrar, refFila, ref } = props;
+  const { item, vista, ahora, seleccionada, hecha, alSeleccionar, alAbrir, alAlternarHecho, alBorrar, refFila, ref } =
+    props;
   const clases = ["fila", hecha && "hecha", item.important && "importante"].filter(Boolean).join(" ");
   const regla = item.rrule ? deRrule(item.rrule) : null;
   const etiqueta =
@@ -416,6 +466,7 @@ function Fila(props: PropsFila) {
       layout="position"
       className={clases}
       onMouseDown={alSeleccionar}
+      onDoubleClick={alAbrir}
       initial={{ opacity: 0, y: -10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       // Lo completado se desvanece hacia arriba; lo borrado sale hacia la izquierda.
@@ -443,6 +494,11 @@ function Fila(props: PropsFila) {
       </motion.button>
       <span className="titulo">
         <span className="titulo-texto">{item.title}</span>
+        {item.notes && (
+          <span className="repite" title="Tiene notas" aria-label="Tiene notas">
+            <IconoNotas />
+          </span>
+        )}
         {regla && (
           <span className="repite" title={describirRepeticion(regla)} aria-label={describirRepeticion(regla)}>
             <IconoRepetir />
