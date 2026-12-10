@@ -47,3 +47,12 @@ export function IconoImportante() {
     </svg>
   );
 }
+
+export function IconoInsistente() {
+  return (
+    <svg {...base}>
+      <path d="M8 2.5a4 4 0 0 0-4 4v2.5L2.8 11h10.4L12 9V6.5a4 4 0 0 0-4-4z" />
+      <path d="M6.5 13.2a1.6 1.6 0 0 0 3 0" />
+    </svg>
+  );
+}

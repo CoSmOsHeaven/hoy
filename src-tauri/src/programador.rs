@@ -2,30 +2,71 @@
 //!
 //! Lee los pendientes de la base de datos local (regla 8: los avisos se recalculan
 //! siempre desde ella), calcula el próximo aviso de cada uno, lanza los que tocan y
-//! apunta en `avisos_lanzados` cuándo avisó. Luego duerme hasta el siguiente aviso,
-//! como mucho 30 s, o hasta que cambien los datos.
+//! apunta en `avisos_lanzados` cuándo avisó. Los insistentes vuelven a avisar cada N
+//! minutos hasta que actúes. Luego duerme hasta el siguiente aviso, como mucho 30 s, o
+//! hasta que cambien los datos o las opciones.
 
 use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveTime, SecondsFormat, TimeZone, Utc};
+use chrono::{DateTime, NaiveTime, SecondsFormat, TimeDelta, TimeZone, Utc};
 use sqlx::Row;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
-use tauri::{AppHandle, Listener, Manager, Runtime};
+use tauri::{AppHandle, Listener, Runtime};
 use tokio::sync::Notify;
 
-/// Hora a la que avisa algo con fecha pero sin hora. En H4 vendrá de `settings`.
-const HORA_SIN_HORA: (u32, u32) = (9, 0);
+/// Opciones que usa el programador. Vienen de la tabla settings (las guarda la pantalla
+/// de Opciones con las claves de src/core/opciones.ts); si faltan, los valores por defecto.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Ajustes {
+    /// Hora a la que avisa algo con fecha pero sin hora.
+    hora_sin_hora: NaiveTime,
+    /// Cada cuánto vuelve a avisar un elemento insistente.
+    insistencia: TimeDelta,
+}
+
+impl Default for Ajustes {
+    fn default() -> Self {
+        Ajustes {
+            hora_sin_hora: NaiveTime::from_hms_opt(9, 0, 0).expect("hora válida"),
+            insistencia: TimeDelta::minutes(5),
+        }
+    }
+}
 
 /// Lo máximo que duerme entre revisiones. En macOS el reloj de los temporizadores se
 /// para mientras el Mac duerme: con esperas cortas, al despertar se pone al día solo.
 const REVISION_MAXIMA: Duration = Duration::from_secs(30);
 
-/// Evento que emite el repo (src/data/repo.ts) tras cualquier escritura.
+/// Eventos que emite el repo (src/data/repo.ts) tras escribir.
 const EVENTO_CAMBIOS: &str = "items-cambiados";
+const EVENTO_OPCIONES: &str = "opciones-cambiadas";
 
 // ───────── Lógica pura (con tests) ─────────
+
+/// Filas (clave, valor) de settings → Ajustes. Lo que falte o no valga, por defecto.
+pub(crate) fn ajustes_desde(filas: &[(String, String)]) -> Ajustes {
+    let mut ajustes = Ajustes::default();
+    for (clave, valor) in filas {
+        match clave.as_str() {
+            "hora_sin_hora" => {
+                if let Ok(hora) = NaiveTime::parse_from_str(valor.trim(), "%H:%M") {
+                    ajustes.hora_sin_hora = hora;
+                }
+            }
+            "insistencia_min" => {
+                if let Ok(min) = valor.trim().parse::<i64>()
+                    && min >= 1
+                {
+                    ajustes.insistencia = TimeDelta::minutes(min);
+                }
+            }
+            _ => {}
+        }
+    }
+    ajustes
+}
 
 /// Próximo aviso: `snoozed_until` si se pospuso; si no, `due_at`; y si no tiene hora,
 /// ese día (en la zona `tz`) a la hora por defecto.
@@ -50,12 +91,23 @@ pub(crate) fn proximo_aviso<Tz: TimeZone>(
 
 /// Se avisa si el aviso ya llegó, es de hoy (en `tz`) y no se avisó desde entonces.
 /// Lo de días anteriores no: ya sale como atrasado en Hoy.
+/// Si es insistente (`insistencia` con valor), además vuelve a avisar cuando ha pasado ese
+/// tiempo desde el último aviso, sea del día que sea: repite hasta que actúes.
 pub(crate) fn debe_avisar<Tz: TimeZone>(
     proximo: DateTime<Utc>,
     notified_at: Option<DateTime<Utc>>,
+    insistencia: Option<TimeDelta>,
     ahora: DateTime<Utc>,
     tz: &Tz,
 ) -> bool {
+    if proximo > ahora {
+        return false;
+    }
+    if let (Some(cada), Some(ultimo)) = (insistencia, notified_at)
+        && ahora - ultimo >= cada
+    {
+        return true;
+    }
     let hoy = ahora.with_timezone(tz).date_naive();
     let inicio_de_hoy = tz
         .from_local_datetime(&hoy.and_time(NaiveTime::MIN))
@@ -70,12 +122,14 @@ pub(crate) fn debe_avisar<Tz: TimeZone>(
 /// Arranca el programador en segundo plano.
 pub fn arrancar<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn Error>> {
     // La misma base de datos que abre el plugin SQL (en la carpeta de configuración).
-    let ruta = app.path().app_config_dir()?.join("hoy.db");
+    let ruta = crate::basedatos::ruta(app)?;
 
-    // Cuando el repo avisa de un cambio, se recalcula al momento.
+    // Cuando el repo avisa de un cambio (en elementos u opciones), se recalcula al momento.
     let despertar = Arc::new(Notify::new());
-    let aviso_de_cambio = despertar.clone();
-    app.listen(EVENTO_CAMBIOS, move |_| aviso_de_cambio.notify_one());
+    for evento in [EVENTO_CAMBIOS, EVENTO_OPCIONES] {
+        let aviso_de_cambio = despertar.clone();
+        app.listen(evento, move |_| aviso_de_cambio.notify_one());
+    }
 
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -109,8 +163,14 @@ pub fn arrancar<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn Error>> {
 
 /// Lanza los avisos que tocan y devuelve cuánto esperar hasta la siguiente revisión.
 async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Duration, sqlx::Error> {
+    let ajustes: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM settings")
+        .fetch_all(bd)
+        .await?;
+    let ajustes = ajustes_desde(&ajustes);
+
     let filas = sqlx::query(
-        "SELECT i.id, i.title, i.due_at, i.has_time, i.important, i.snoozed_until, a.notified_at
+        "SELECT i.id, i.title, i.due_at, i.has_time, i.important, i.insistent,
+                i.snoozed_until, a.notified_at
          FROM items i LEFT JOIN avisos_lanzados a ON a.item_id = i.id
          WHERE i.deleted_at IS NULL AND i.completed_at IS NULL AND i.due_at IS NOT NULL",
     )
@@ -119,7 +179,6 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
 
     let ahora = Utc::now();
     let tz = chrono::Local;
-    let hora = NaiveTime::from_hms_opt(HORA_SIN_HORA.0, HORA_SIN_HORA.1, 0).expect("hora válida");
     let mut siguiente: Option<DateTime<Utc>> = None;
 
     for fila in filas {
@@ -130,14 +189,18 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
         let has_time: bool = fila.try_get("has_time")?;
         let snoozed_until = fecha(fila.try_get("snoozed_until")?);
         let notified_at = fecha(fila.try_get("notified_at")?);
-        let Some(proximo) = proximo_aviso(due_at, has_time, snoozed_until, &tz, hora) else {
+        let insistent: bool = fila.try_get("insistent")?;
+        let insistencia = insistent.then_some(ajustes.insistencia);
+        let Some(proximo) =
+            proximo_aviso(due_at, has_time, snoozed_until, &tz, ajustes.hora_sin_hora)
+        else {
             continue;
         };
 
-        if debe_avisar(proximo, notified_at, ahora, &tz) {
+        if debe_avisar(proximo, notified_at, insistencia, ahora, &tz) {
             let title: String = fila.try_get("title")?;
             let important: bool = fila.try_get("important")?;
-            lanzar(app, &id, &title, has_time.then_some(due_at), important);
+            lanzar(app, &id, &title, due_at, has_time, important, insistent);
             sqlx::query(
                 "INSERT INTO avisos_lanzados (item_id, notified_at) VALUES ($1, $2)
                  ON CONFLICT (item_id) DO UPDATE SET notified_at = excluded.notified_at",
@@ -146,8 +209,18 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
             .bind(ahora.to_rfc3339_opts(SecondsFormat::Millis, true))
             .execute(bd)
             .await?;
-        } else if proximo > ahora {
-            siguiente = Some(siguiente.map_or(proximo, |s| s.min(proximo)));
+            continue;
+        }
+        // Cuándo volver a mirar: su próximo aviso o, si es insistente, el siguiente recordatorio.
+        let cuando = if proximo > ahora {
+            Some(proximo)
+        } else {
+            insistencia
+                .zip(notified_at)
+                .map(|(cada, ultimo)| ultimo + cada)
+        };
+        if let Some(cuando) = cuando.filter(|c| *c > ahora) {
+            siguiente = Some(siguiente.map_or(cuando, |s| s.min(cuando)));
         }
     }
 
@@ -168,17 +241,26 @@ fn lanzar<R: Runtime>(
     app: &AppHandle<R>,
     id: &str,
     title: &str,
-    hora: Option<DateTime<Utc>>,
+    due_at: DateTime<Utc>,
+    has_time: bool,
     important: bool,
+    insistent: bool,
 ) {
-    let cuando = match hora {
-        Some(h) => format!("Hoy, {}", h.with_timezone(&chrono::Local).format("%H:%M")),
-        None => "Hoy".to_owned(),
-    };
-    let cuerpo = if important {
-        format!("Importante · {cuando}")
+    let local = due_at.with_timezone(&chrono::Local);
+    let dia = if local.date_naive() == chrono::Local::now().date_naive() {
+        "Hoy".to_owned()
     } else {
-        cuando
+        local.format("%d/%m").to_string()
+    };
+    let cuando = if has_time {
+        format!("{dia}, {}", local.format("%H:%M"))
+    } else {
+        dia
+    };
+    let cuerpo = match (insistent, important) {
+        (true, _) => format!("Insistente · {cuando}"),
+        (false, true) => format!("Importante · {cuando}"),
+        _ => cuando,
     };
     crate::avisos::lanzar(app, id, title, &cuerpo);
 }
@@ -236,6 +318,7 @@ mod tests {
         assert!(debe_avisar(
             utc("2026-12-10T10:59:00Z"),
             None,
+            None,
             ahora,
             &madrid()
         ));
@@ -246,6 +329,7 @@ mod tests {
         let ahora = utc("2026-12-10T11:00:00Z");
         assert!(!debe_avisar(
             utc("2026-12-10T11:01:00Z"),
+            None,
             None,
             ahora,
             &madrid()
@@ -259,6 +343,7 @@ mod tests {
         assert!(!debe_avisar(
             proximo,
             Some(utc("2026-12-10T10:00:05Z")),
+            None,
             ahora,
             &madrid()
         ));
@@ -271,6 +356,7 @@ mod tests {
         assert!(debe_avisar(
             pospuesto,
             Some(utc("2026-12-10T10:40:00Z")),
+            None,
             ahora,
             &madrid()
         ));
@@ -282,6 +368,7 @@ mod tests {
         let ahora = utc("2026-12-10T11:00:00Z");
         assert!(!debe_avisar(
             utc("2026-12-09T22:30:00Z"),
+            None,
             None,
             ahora,
             &madrid()
@@ -295,8 +382,77 @@ mod tests {
         assert!(debe_avisar(
             utc("2026-12-09T23:30:00Z"),
             None,
+            None,
             ahora,
             &madrid()
         ));
+    }
+
+    #[test]
+    fn insistente_vuelve_a_avisar_pasado_el_intervalo() {
+        let proximo = utc("2026-12-10T10:00:00Z");
+        let ultimo = Some(utc("2026-12-10T10:00:00Z"));
+        let cinco = Some(TimeDelta::minutes(5));
+        assert!(!debe_avisar(
+            proximo,
+            ultimo,
+            cinco,
+            utc("2026-12-10T10:04:59Z"),
+            &madrid()
+        ));
+        assert!(debe_avisar(
+            proximo,
+            ultimo,
+            cinco,
+            utc("2026-12-10T10:05:00Z"),
+            &madrid()
+        ));
+    }
+
+    #[test]
+    fn insistente_sigue_aunque_sea_de_ayer() {
+        let proximo = utc("2026-12-09T18:00:00Z");
+        let ultimo = Some(utc("2026-12-09T18:00:00Z"));
+        let ahora = utc("2026-12-10T09:00:00Z");
+        assert!(debe_avisar(
+            proximo,
+            ultimo,
+            Some(TimeDelta::minutes(5)),
+            ahora,
+            &madrid()
+        ));
+    }
+
+    #[test]
+    fn insistente_pospuesto_espera_a_su_hora() {
+        // +10 min: el próximo aviso queda en el futuro y no insiste hasta entonces.
+        let pospuesto = utc("2026-12-10T10:20:00Z");
+        let ultimo = Some(utc("2026-12-10T10:00:00Z"));
+        let ahora = utc("2026-12-10T10:15:00Z");
+        assert!(!debe_avisar(
+            pospuesto,
+            ultimo,
+            Some(TimeDelta::minutes(5)),
+            ahora,
+            &madrid()
+        ));
+    }
+
+    #[test]
+    fn ajustes_desde_settings() {
+        let filas = vec![
+            ("hora_sin_hora".to_owned(), "08:30".to_owned()),
+            ("insistencia_min".to_owned(), "10".to_owned()),
+            ("atajo".to_owned(), "Alt+Space".to_owned()),
+        ];
+        assert_eq!(
+            ajustes_desde(&filas),
+            Ajustes {
+                hora_sin_hora: NaiveTime::from_hms_opt(8, 30, 0).unwrap(),
+                insistencia: TimeDelta::minutes(10),
+            }
+        );
+        let malas = vec![("insistencia_min".to_owned(), "0".to_owned())];
+        assert_eq!(ajustes_desde(&malas), Ajustes::default());
     }
 }

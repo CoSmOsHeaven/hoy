@@ -3,8 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "motion/react-sync";
 import { describirCuando } from "../core/formato";
 import { interpretar } from "../core/lenguaje";
+import { OPCIONES_POR_DEFECTO, type Opciones } from "../core/opciones";
 import { repo } from "../data/repo";
-import { IconoBandeja, IconoCalendario, IconoImportante, IconoReloj } from "./iconos";
+import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj } from "./iconos";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
@@ -14,6 +15,7 @@ export default function Captura() {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardadas, setGuardadas] = useState(0);
+  const [opciones, setOpciones] = useState<Opciones>(OPCIONES_POR_DEFECTO);
 
   // La ventana se crea oculta al arrancar: al mostrarse, se limpia y se da el foco al campo.
   const alAbrir = useCallback(() => {
@@ -21,17 +23,22 @@ export default function Captura() {
     setError(null);
     setGuardadas(0);
     input.current?.focus();
+    // La hora de "esta tarde" sale de las opciones: se releen cada vez que se abre.
+    repo.opciones.leer().then(setOpciones, () => {});
   }, []);
   const apertura = useApertura(alAbrir);
 
   // Lo entendido, en vivo. Se recalcula con cada tecla: chrono es instantáneo.
-  const entendido = useMemo(() => (texto.trim() ? interpretar(texto, new Date()) : null), [texto]);
+  const entendido = useMemo(
+    () => (texto.trim() ? interpretar(texto, new Date(), opciones) : null),
+    [texto, opciones],
+  );
 
   async function guardar(seguir: boolean) {
     if (!entendido) return;
-    const { title, due_at, has_time, important } = entendido;
+    const { title, due_at, has_time, important, insistent } = entendido;
     try {
-      await repo.items.crear({ title, due_at, has_time, important });
+      await repo.items.crear({ title, due_at, has_time, important, insistent });
       setTexto("");
       setError(null);
       if (seguir) setGuardadas((n) => n + 1);
@@ -51,7 +58,9 @@ export default function Captura() {
     } else {
       etiquetas.push({ clave: "bandeja", icono: <IconoBandeja />, texto: "Bandeja" });
     }
-    if (entendido.important) {
+    if (entendido.insistent) {
+      etiquetas.push({ clave: "insistente", icono: <IconoInsistente />, texto: "Insistente", clase: "acento" });
+    } else if (entendido.important) {
       etiquetas.push({ clave: "importante", icono: <IconoImportante />, texto: "Importante", clase: "acento" });
     }
   }
