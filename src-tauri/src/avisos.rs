@@ -1,9 +1,12 @@
 //! Avisos: notificaciones de macOS.
 //!
-//! Cada aviso lleva las acciones Hecho, +10 min y Mañana (en macOS, en un menú
-//! "Opciones"). Rust no las aplica: las reenvía al panel, que las aplica a través de
-//! src/data/repo.ts (regla 6: un único acceso a los datos, donde irá la cola de
-//! sincronización). Un clic en el aviso abre el panel.
+//! Cada aviso lleva un único botón, Hecho: con más de una acción, macOS las mete en un
+//! menú "Opciones" y responder cuesta dos clics. Para posponer (+10 min, Mañana), un clic
+//! en el aviso abre el panel con ese elemento seleccionado.
+//!
+//! Rust no aplica nada: reenvía al panel la acción ("hecho") o el clic ("abrir"), y el
+//! panel lo aplica a través de src/data/repo.ts (regla 6: un único acceso a los datos,
+//! donde irá la cola de sincronización).
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -33,11 +36,7 @@ pub fn registrar(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
     let notificaciones = app.notification();
     notificaciones.register_action_types(vec![
         ActionType::builder(TIPO_AVISO)
-            .actions(vec![
-                Action::builder("hecho", "Hecho").build(),
-                Action::builder("mas10", "+10 min").build(),
-                Action::builder("manana", "Mañana").build(),
-            ])
+            .actions(vec![Action::builder("hecho", "Hecho").build()])
             .build(),
     ])?;
 
@@ -47,11 +46,18 @@ pub fn registrar(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
             .notification()
             .and_then(|n| n.extra().get("item_id").cloned());
         println!("[avisos] acción '{}' (item {item:?})", pulsada.action_id());
-        if pulsada.action_id() == CLIC_EN_AVISO {
+        let es_clic = pulsada.action_id() == CLIC_EN_AVISO;
+        if es_clic {
             crate::bandeja::abrir_panel(&app);
-        } else if let Some(serde_json::Value::String(item_id)) = item {
+        }
+        if let Some(serde_json::Value::String(item_id)) = item {
             let accion = AccionDeAviso {
-                accion: pulsada.action_id().to_owned(),
+                accion: if es_clic {
+                    "abrir"
+                } else {
+                    pulsada.action_id()
+                }
+                .to_owned(),
                 item_id,
             };
             if let Err(e) = app.emit_to(VENTANA_PANEL, EVENTO_ACCION, accion) {

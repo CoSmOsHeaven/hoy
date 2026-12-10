@@ -24,6 +24,9 @@ const indiceDe = (v: Vista) => VISTAS.findIndex((x) => x.id === v);
 /** Lo completado se ve tachado este tiempo antes de irse (y se puede deshacer). */
 const MS_ANTES_DE_DESAPARECER = 3000;
 
+/** P pospone esto (como el +10 min del documento). */
+const MINUTOS_AL_POSPONER = 10;
+
 const MUELLE = { type: "spring", stiffness: 600, damping: 40 } as const;
 
 /** Al cambiar de pestaña, la lista entra desde el lado hacia el que vas. */
@@ -42,6 +45,8 @@ export default function Panel() {
   const [ahora, setAhora] = useState(() => new Date());
   const [error, setError] = useState<string | null>(null);
   const [atajo, setAtajo] = useState(OPCIONES_POR_DEFECTO.atajo);
+  /** Elemento del aviso pulsado: al abrirse, el panel va a su pestaña y lo selecciona. */
+  const [enfocarId, setEnfocarId] = useState<string | null>(null);
   const temporizadores = useRef(new Map<string, number>());
   const filas = useRef(new Map<string, HTMLLIElement>());
 
@@ -65,7 +70,7 @@ export default function Panel() {
       repo.items.alCambiar(cargar),
       repo.opciones.alCambiar(cargar),
       // El panel está siempre cargado (aunque oculto): aplica las acciones de los avisos.
-      escucharAccionesDeAvisos(),
+      escucharAccionesDeAvisos(setEnfocarId),
     ];
     return () => {
       suscripciones.forEach((s) => s.then((dejar) => dejar()));
@@ -84,6 +89,24 @@ export default function Panel() {
       proximos: itemsProximos(todos, ahora),
     };
   }, [pendientes, completando, ahora]);
+
+  // Al llegar desde un aviso: busca el elemento en las vistas y lo selecciona.
+  useEffect(() => {
+    if (!enfocarId) return;
+    for (const v of VISTAS) {
+      const indice = visibles[v.id].findIndex((i) => i.id === enfocarId);
+      if (indice >= 0) {
+        setSentido(indiceDe(v.id) >= indiceDe(vista) ? 1 : -1);
+        setVista(v.id);
+        setSeleccion(indice);
+        setEnfocarId(null);
+        return;
+      }
+    }
+    // Puede que aún no esté cargado: se espera un poco antes de darlo por perdido.
+    const plazo = window.setTimeout(() => setEnfocarId(null), 2000);
+    return () => clearTimeout(plazo);
+  }, [enfocarId, visibles, vista]);
 
   const lista = visibles[vista];
   const seleccionado = lista[Math.min(seleccion, lista.length - 1)];
@@ -145,6 +168,16 @@ export default function Panel() {
         case " ":
           e.preventDefault();
           if (seleccionado) alternarHecho(seleccionado);
+          break;
+        case "p":
+        case "P":
+          e.preventDefault();
+          if (seleccionado) repo.items.posponer(seleccionado.id, MINUTOS_AL_POSPONER);
+          break;
+        case "m":
+        case "M":
+          e.preventDefault();
+          if (seleccionado) repo.items.aManana(seleccionado.id);
           break;
         case "Backspace":
         case "Delete":
@@ -265,10 +298,13 @@ export default function Panel() {
 
       <footer className="ayuda">
         <span>
-          <kbd>↑↓</kbd> moverse
+          <kbd>Espacio</kbd> hecho
         </span>
         <span>
-          <kbd>Espacio</kbd> hecho
+          <kbd>P</kbd> +10 min
+        </span>
+        <span>
+          <kbd>M</kbd> mañana
         </span>
         <span>
           <kbd>⌫</kbd> borrar
@@ -344,6 +380,11 @@ function Fila(props: PropsFila) {
         <span className="titulo-texto">{item.title}</span>
       </span>
       {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
+      {item.snoozed_until && new Date(item.snoozed_until) > ahora && (
+        <span className="etiqueta pospuesta" title="Pospuesto: vuelve a avisar a esta hora">
+          ↻ {horaLocal(item.snoozed_until)}
+        </span>
+      )}
       {etiqueta && <span className="etiqueta">{etiqueta}</span>}
       <button className="borrar" aria-label="Borrar" onClick={alBorrar} tabIndex={-1}>
         <svg viewBox="0 0 16 16" aria-hidden>

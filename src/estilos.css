@@ -279,6 +279,11 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.etiqueta.pospuesta {
+  background: var(--acento-suave);
+  color: var(--acento);
+}
+
 .etiqueta.atrasada {
   background: color-mix(in srgb, var(--rojo) 14%, transparent);
   color: var(--rojo);
@@ -345,8 +350,9 @@ kbd {
 
 .ayuda {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 4px 10px;
   padding: 9px 12px 11px;
   border-top: 1px solid var(--linea);
   font-size: 11px;
