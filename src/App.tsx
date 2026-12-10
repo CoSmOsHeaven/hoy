@@ -14,7 +14,13 @@ const vistas: Record<string, () => React.JSX.Element> = {
 
 export default function App() {
   const Vista = vistas[getCurrentWindow().label];
-  useTinte();
+  const tinte = useTinte();
   // reducedMotion="user": si el sistema pide reducir movimiento, las animaciones se quitan.
-  return <MotionConfig reducedMotion="user">{Vista ? <Vista /> : null}</MotionConfig>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="ventana" style={{ backgroundColor: tinte }}>
+        {Vista ? <Vista /> : null}
+      </div>
+    </MotionConfig>
+  );
 }

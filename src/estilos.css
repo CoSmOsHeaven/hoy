@@ -55,8 +55,8 @@ body,
 }
 
 /* Tinte del cristal según la hora (useTinte): casi imperceptible. */
-#root {
-  background: var(--tinte, transparent);
+.ventana {
+  height: 100%;
   transition: background-color 2s;
 }
 
@@ -702,3 +702,4 @@ kbd {
     transition: none !important;
   }
 }
+
