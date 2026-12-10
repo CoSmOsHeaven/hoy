@@ -110,11 +110,16 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 
 Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00), intervalo de insistencia (5 min), atajo global.
 
+### avisos_lanzados
+
+Estado local de cada dispositivo, que no se sincroniza: `item_id` y `notified_at` (UTC, último aviso lanzado). Evita repetir avisos al reiniciar la app y sirve para posponer y para el modo insistente. No va como columna de `items` porque cambiarla movería `updated_at` y la sincronización lo tomaría por una edición.
+
 ### Reglas que se derivan
 
 - **Atrasado** = `due_at` anterior a hoy y `completed_at` vacío. Se calcula, no se guarda.
 - **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`.
 - **Próximo aviso** = `snoozed_until` si existe; si no, `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
+- **Se avisa** cuando el próximo aviso ya ha llegado, es de hoy y no se ha avisado desde entonces (`notified_at` anterior al próximo aviso). Lo de días anteriores no se avisa al arrancar: ya sale como atrasado en Hoy.
 
 ## Arquitectura y stack
 
