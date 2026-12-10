@@ -3,7 +3,7 @@ export interface Item {
   id: string; // UUID v7
   title: string;
   notes: string | null;
-  due_at: string | null; // ISO 8601 UTC; null = Bandeja
+  due_at: string | null; // ISO 8601 UTC; null = sin fecha (tarea)
   has_time: boolean;
   tz: string;
   important: boolean;

@@ -45,10 +45,10 @@ npm run typecheck   # TypeScript de la app, la config y los tests
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). La hora de "esta tarde" está en `src/core/opciones.ts`.
 - **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Los tests de Rust se pasan con `cargo test` dentro de `src-tauri/`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.
-- **Panel:** pestañas Hoy, Bandeja, Próximos y Hechas.
+- **Panel:** pestañas Hoy, Próximos y Hechas. Hoy incluye al final lo que no tiene fecha (las tareas).
   - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · I importante · ⌫ borrar.
   - ↩ (o doble clic) abre el detalle: título y notas en Markdown. Esc vuelve a la lista; ⌘↩ también.
-  - Tab/⇧Tab o ⌘1–4 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
+  - Tab/⇧Tab o ⌘1–3 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
 - **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.
 - **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Opciones. En desarrollo no se toca.
 - **Salir:** clic derecho en el icono de la barra → Salir de Hoy.

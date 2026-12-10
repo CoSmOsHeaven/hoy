@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "./item";
-import { diaDeCompletado, esAtrasado, itemsDeBandeja, itemsDeHoy, itemsHechos, itemsProximos } from "./vistas";
+import { diaDeCompletado, esAtrasado, itemsDeHoy, itemsHechos, itemsProximos } from "./vistas";
 
 // Los tests corren con TZ=Europe/Madrid (vite.config.ts). Hoy = 10 dic 2026, 12:00 en Madrid.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -47,13 +47,15 @@ const todos = [
 ];
 
 describe("itemsDeHoy", () => {
-  it("ordena atrasadas → con hora → sin hora y deja fuera lo de otros días", () => {
+  it("ordena atrasadas → con hora → sin hora → sin fecha y deja fuera lo de otros días", () => {
     expect(itemsDeHoy(todos, ahora).map((i) => i.title)).toEqual([
       "ayer sin hora",
       "ayer 18:00",
       "hoy 9:30",
       "hoy 23:30",
       "hoy sin hora",
+      "bandeja nueva",
+      "bandeja vieja",
     ]);
   });
 
@@ -64,12 +66,6 @@ describe("itemsDeHoy", () => {
 
   it("lo completado no cuenta como atrasado", () => {
     expect(esAtrasado({ ...ayerSinHora, completed_at: "2026-12-10T08:00:00.000Z" }, ahora)).toBe(false);
-  });
-});
-
-describe("itemsDeBandeja", () => {
-  it("solo pendientes sin fecha, lo más reciente arriba", () => {
-    expect(itemsDeBandeja(todos).map((i) => i.title)).toEqual(["bandeja nueva", "bandeja vieja"]);
   });
 });
 

@@ -87,7 +87,7 @@ describe("reglas propias", () => {
 
 describe("lo que no es una fecha", () => {
   it.each(["llamar a Mar", "llamar a Domingo", "leer 1984", "revisar el PR 120", "pagar 15 euros a Juan"])(
-    "%s → Bandeja",
+    "%s → sin fecha",
     (entrada) => {
       expect(interpretar(entrada, ahora)).toMatchObject({ due_at: null, title: entrada.charAt(0).toUpperCase() + entrada.slice(1) });
     },

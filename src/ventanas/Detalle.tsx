@@ -21,7 +21,7 @@ interface Props {
   item: Item;
   ahora: Date;
   alCerrar: () => void;
-  /** Tab/⇧Tab (paso 1/-1) o ⌘1–4 (índice): cambian de pestaña, como en la lista. */
+  /** Tab/⇧Tab (paso 1/-1) o ⌘1–3 (índice): cambian de pestaña, como en la lista. */
   alCambiarPestaña: (cambio: { paso: number } | { indice: number }) => void;
 }
 
@@ -65,7 +65,7 @@ export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Pr
     if (e.key === "Tab" && !e.metaKey) {
       e.preventDefault();
       alCambiarPestaña({ paso: e.shiftKey ? -1 : 1 });
-    } else if (e.metaKey && ["1", "2", "3", "4"].includes(e.key)) {
+    } else if (e.metaKey && ["1", "2", "3"].includes(e.key)) {
       e.preventDefault();
       alCambiarPestaña({ indice: Number(e.key) - 1 });
     } else if (e.key === "Escape") {
@@ -146,7 +146,7 @@ export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Pr
             {item.has_time ? <IconoReloj /> : <IconoCalendario />} {describirCuando(item.due_at, item.has_time, ahora)}
           </span>
         ) : (
-          <span>Bandeja</span>
+          <span>Sin fecha</span>
         )}
         {regla && (
           <span>

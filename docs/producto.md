@@ -10,7 +10,7 @@ La idea central es el **elemento único**. No hay tres apps (recordatorios, tare
 
 | Le pones… | Se comporta como… |
 | --- | --- |
-| Solo texto | Tarea, va a la Bandeja |
+| Solo texto | Tarea sin fecha: sale al final de Hoy hasta que la completes |
 | Texto + fecha (y hora opcional) | Recordatorio, aparece en Hoy y avisa |
 | Cualquiera de los dos + descripción | Lleva su nota en Markdown |
 
@@ -20,7 +20,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 1. **Capturar primero, organizar después.** Meter algo nunca puede costar más de 3 segundos ni pedir más de un campo.
 2. **El día se vive, no se planifica.** No hay ritual de planificación: lo que tiene fecha aparece solo en Hoy y lo que no se hizo sale como atrasado.
-3. **Nada de sobreinformación.** Tres vistas (Hoy, Bandeja, Próximos), sin proyectos, sin etiquetas, con una sola marca de prioridad.
+3. **Nada de sobreinformación.** Tres vistas (Hoy, Próximos, Hechas), sin proyectos, sin etiquetas, con una sola marca de prioridad.
 4. **Teclado primero.** Todo se puede hacer sin ratón. El ratón también funciona.
 5. **Local primero.** La app funciona entera sin conexión y los avisos nunca dependen de la red.
 
@@ -30,15 +30,15 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | --- | --- |
 | Captura | Atajo global. Modal tipo Spotlight. Lenguaje natural en español ("mañana 10:00 llamar a Pepe !"). Previsualización de lo entendido antes de Enter. |
 | Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
-| Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora. Lo importante va destacado dentro de cada grupo. |
-| Otras vistas | Bandeja (sin fecha) y Próximos (fechas futuras). |
+| Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora → sin fecha (tareas, bajo un separador). Lo importante va destacado dentro de cada grupo. |
+| Otras vistas | Próximos (fechas futuras) y Hechas (historial). Lo sin fecha no tiene vista propia: va al final de Hoy (se unificó con la antigua Bandeja tras H6). |
 | Avisos | Notificación con un botón, Hecho; un clic en ella abre el panel para posponer (+10 min, Mañana). Modo insistente opcional por elemento: repite hasta que actúes. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
 | Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
 | Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
 | Completadas | Se tachan, desaparecen a los pocos segundos y quedan en un historial. |
 | Notas | Descripción en Markdown dentro de cada elemento. |
-| Interfaz | Todo en el desplegable de la barra de menú: pestañas Hoy, Bandeja, Próximos y Hechas (historial), y un detalle para las notas. Manejo completo con teclado. Estética minimal con personalidad. |
+| Interfaz | Todo en el desplegable de la barra de menú: pestañas Hoy, Próximos y Hechas (historial), y un detalle para las notas. Manejo completo con teclado. Estética minimal con personalidad. |
 | Datos | SQLite local. Sin cuenta, sin red. |
 
 ## Fuera de la v1
@@ -62,7 +62,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 | Escribes | Resultado |
 | --- | --- |
-| `comprar pilas` | Tarea en la Bandeja |
+| `comprar pilas` | Tarea sin fecha, al final de Hoy |
 | `mañana comprar pilas` | Mañana a la hora de "mañana" de Opciones (9:00 por defecto) |
 | `viernes 17:30 dentista !` | Viernes 17:30, importante |
 | `en 20 min sacar la ropa` | Hoy, ahora + 20 min |
@@ -78,7 +78,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 1. Clic en el icono de la barra (o un atajo) despliega el panel con Hoy.
 2. Arriba, las atrasadas. Luego, lo que tiene hora. Al final, lo que no tiene hora.
 3. Flechas para moverse. `Espacio` marca como hecho, `E` edita, `P` pospone, `I` cambia importante, `Supr` borra.
-4. Tab o ⌘1–4 cambian de pestaña: Bandeja, Próximos y Hechas (lo completado de los últimos 30 días). ↩ abre el detalle de un elemento con sus notas.
+4. Tab o ⌘1–3 cambian de pestaña: Próximos y Hechas (lo completado de los últimos 30 días). ↩ abre el detalle de un elemento con sus notas.
 
 ### Aviso
 
@@ -98,7 +98,7 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 | `id` | UUID v7 (texto) | Lo genera la app, así que no hay choques entre dispositivos. |
 | `title` | texto | Lo que escribiste, ya sin la fecha ni el `!`. |
 | `notes` | texto, opcional | Descripción en Markdown. |
-| `due_at` | timestamp UTC, opcional | Cuándo toca. Vacío = Bandeja. |
+| `due_at` | timestamp UTC, opcional | Cuándo toca. Vacío = tarea sin fecha (al final de Hoy). |
 | `has_time` | booleano | Distingue "mañana" de "mañana a las 10". |
 | `tz` | texto | Zona horaria con la que se creó (Europe/Madrid). |
 | `important` | booleano | La marca `!`. |

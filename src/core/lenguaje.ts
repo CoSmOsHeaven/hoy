@@ -8,7 +8,7 @@ import { aRrule, DIAS_ICAL, primeraOcurrencia, type DiaIcal, type Regla } from "
 
 export interface Interpretacion {
   title: string;
-  /** ISO 8601 UTC. Sin hora: medianoche local de ese día. null = Bandeja. */
+  /** ISO 8601 UTC. Sin hora: medianoche local de ese día. null = sin fecha (tarea). */
   due_at: string | null;
   has_time: boolean;
   important: boolean;

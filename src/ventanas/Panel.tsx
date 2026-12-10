@@ -7,7 +7,6 @@ import {
   diaDeCompletado,
   esAtrasado,
   inicioDelHistorial,
-  itemsDeBandeja,
   itemsDeHoy,
   itemsHechos,
   itemsProximos,
@@ -23,12 +22,11 @@ import Amanecer from "./Amanecer";
 import LineaDelDia from "./LineaDelDia";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
-type Vista = "hoy" | "bandeja" | "proximos" | "hechas";
+type Vista = "hoy" | "proximos" | "hechas";
 
 /** Pestañas en orden (Tab las recorre), con su estado vacío. */
 const VISTAS: { id: Vista; nombre: string; vacia: [string, string] }[] = [
   { id: "hoy", nombre: "Hoy", vacia: ["Día despejado.", "Nada pendiente para hoy."] },
-  { id: "bandeja", nombre: "Bandeja", vacia: ["Bandeja a cero.", "Lo que captures sin fecha cae aquí."] },
   { id: "proximos", nombre: "Próximos", vacia: ["Horizonte tranquilo.", "Nada programado para los próximos días."] },
   { id: "hechas", nombre: "Hechas", vacia: ["Aún nada hecho.", "Lo que completes se queda aquí 30 días."] },
 ];
@@ -111,7 +109,6 @@ export default function Panel() {
     ];
     return {
       hoy: itemsDeHoy(todos, ahora),
-      bandeja: itemsDeBandeja(todos),
       proximos: itemsProximos(todos, ahora),
       hechas: itemsHechos(hechos, ahora),
     };
@@ -265,7 +262,6 @@ export default function Panel() {
         case "1":
         case "2":
         case "3":
-        case "4":
           if (e.metaKey) {
             e.preventDefault();
             irA(VISTAS[Number(e.key) - 1].id);
@@ -400,12 +396,19 @@ export default function Panel() {
                           }}
                         />
                       );
-                      // Hechas va agrupada por el día en que se completó.
-                      const dia = vista === "hechas" ? diaDeCompletado(item) : null;
-                      if (!dia || (i > 0 && diaDeCompletado(lista[i - 1]) === dia)) return [fila];
+                      // Separadores: en Hechas, el día en que se completó; en Hoy, dónde empieza lo sin fecha.
+                      let grupo: [string, string] | null = null;
+                      if (vista === "hechas") {
+                        const dia = diaDeCompletado(item);
+                        if (i === 0 || diaDeCompletado(lista[i - 1]) !== dia)
+                          grupo = ["dia-" + dia, describirDiaPasado(new Date(item.completed_at!), ahora)];
+                      } else if (vista === "hoy" && item.due_at === null && i > 0 && lista[i - 1].due_at !== null) {
+                        grupo = ["sin-fecha", "Sin fecha"];
+                      }
+                      if (!grupo) return [fila];
                       return [
-                        <motion.li key={"dia-" + dia} className="grupo" layout="position" exit={{ opacity: 0 }}>
-                          {describirDiaPasado(new Date(item.completed_at!), ahora)}
+                        <motion.li key={grupo[0]} className="grupo" layout="position" exit={{ opacity: 0 }}>
+                          {grupo[1]}
                         </motion.li>,
                         fila,
                       ];

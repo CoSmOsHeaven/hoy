@@ -65,7 +65,7 @@ export default function Captura() {
       const icono = entendido.has_time ? <IconoReloj /> : <IconoCalendario />;
       etiquetas.push({ clave: "cuando-" + cuando, icono, texto: cuando });
     } else {
-      etiquetas.push({ clave: "bandeja", icono: <IconoBandeja />, texto: "Bandeja" });
+      etiquetas.push({ clave: "sin-fecha", icono: <IconoBandeja />, texto: "Sin fecha" });
     }
     const regla = entendido.rrule ? deRrule(entendido.rrule) : null;
     if (regla) {

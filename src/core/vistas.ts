@@ -27,7 +27,10 @@ export function esAtrasado(item: Item, ahora: Date): boolean {
   return pendiente(item) && item.due_at !== null && new Date(item.due_at) < inicioDelDia(ahora);
 }
 
-/** Vista Hoy: atrasadas → con hora (cronológico) → sin hora. */
+/**
+ * Vista Hoy: atrasadas → con hora (cronológico) → sin hora → sin fecha.
+ * Lo sin fecha (tareas) vive aquí, al final, lo más reciente arriba: no avisa ni se atrasa.
+ */
 export function itemsDeHoy(items: Item[], ahora: Date): Item[] {
   const finDeHoy = inicioDelDiaSiguiente(ahora);
   const deHoy = items.filter(
@@ -37,14 +40,10 @@ export function itemsDeHoy(items: Item[], ahora: Date): Item[] {
   const resto = deHoy.filter((i) => !esAtrasado(i, ahora));
   const conHora = resto.filter((i) => i.has_time).sort(porFecha);
   const sinHora = resto.filter((i) => !i.has_time).sort(porFecha);
-  return [...atrasadas, ...conHora, ...sinHora];
-}
-
-/** Vista Bandeja: pendientes sin fecha, lo más reciente arriba. */
-export function itemsDeBandeja(items: Item[]): Item[] {
-  return items
+  const sinFecha = items
     .filter((i) => pendiente(i) && i.due_at === null)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return [...atrasadas, ...conHora, ...sinHora, ...sinFecha];
 }
 
 /** Vista Próximos: pendientes con fecha de mañana en adelante, en orden cronológico. */
