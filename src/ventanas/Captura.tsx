@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { describirCuando } from "../core/formato";
+import { interpretar } from "../core/lenguaje";
 import { repo } from "../data/repo";
 
 export default function Captura() {
@@ -24,11 +26,14 @@ export default function Captura() {
     };
   }, []);
 
+  // Lo entendido, en vivo. Se recalcula con cada tecla: chrono es instantáneo.
+  const entendido = useMemo(() => (texto.trim() ? interpretar(texto, new Date()) : null), [texto]);
+
   async function guardar(seguir: boolean) {
-    const title = texto.trim();
-    if (!title) return;
+    if (!entendido) return;
+    const { title, due_at, has_time, important } = entendido;
     try {
-      await repo.items.crear({ title });
+      await repo.items.crear({ title, due_at, has_time, important });
       setTexto("");
       setError(null);
       if (seguir) setGuardadas((n) => n + 1);
@@ -40,28 +45,42 @@ export default function Captura() {
 
   return (
     <main className="captura" data-tauri-drag-region>
-      <input
-        ref={input}
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") invoke("cerrar_captura");
-          if (e.key === "Enter") {
-            e.preventDefault();
-            guardar(e.metaKey);
-          }
-        }}
-        placeholder="Captura algo…"
-        autoFocus
-        spellCheck={false}
-      />
-      {error ? (
-        <span className="captura-aviso error" title={error}>
-          No se pudo guardar
-        </span>
-      ) : guardadas > 0 ? (
-        <span className="captura-aviso">✓ {guardadas}</span>
-      ) : null}
+      <div className="captura-fila">
+        <input
+          ref={input}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") invoke("cerrar_captura");
+            if (e.key === "Enter") {
+              e.preventDefault();
+              guardar(e.metaKey);
+            }
+          }}
+          placeholder="Captura algo…"
+          autoFocus
+          spellCheck={false}
+        />
+        {error ? (
+          <span className="captura-aviso error" title={error}>
+            No se pudo guardar
+          </span>
+        ) : guardadas > 0 ? (
+          <span className="captura-aviso">✓ {guardadas}</span>
+        ) : null}
+      </div>
+      <p className="previsualizacion">
+        {entendido ? (
+          <>
+            <span className="previsualizacion-titulo">{entendido.title}</span>
+            {" · "}
+            {entendido.due_at ? describirCuando(entendido.due_at, entendido.has_time, new Date()) : "Bandeja"}
+            {entendido.important && <span className="previsualizacion-importante"> · Importante</span>}
+          </>
+        ) : (
+          "Ej.: mañana 10:00 llamar a Pepe !"
+        )}
+      </p>
     </main>
   );
 }

@@ -28,7 +28,7 @@
         "title": "Capturar",
         "url": "index.html",
         "width": 620,
-        "height": 64,
+        "height": 96,
         "center": true,
         "visible": false,
         "decorations": false,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Item } from "../core/item";
+import { horaLocal } from "../core/formato";
 import { esAtrasado, itemsDeBandeja, itemsDeHoy } from "../core/vistas";
 import { repo } from "../data/repo";
 
@@ -9,8 +10,6 @@ type Vista = "hoy" | "bandeja";
 
 /** Lo completado se ve tachado este tiempo antes de desaparecer (y se puede deshacer). */
 const MS_ANTES_DE_DESAPARECER = 3000;
-
-const horaLocal = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 export default function Panel() {
   const [vista, setVista] = useState<Vista>("hoy");
@@ -187,7 +186,7 @@ export default function Panel() {
                 <span className="titulo">{item.title}</span>
                 {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
                 {item.has_time && item.due_at && (
-                  <span className="etiqueta">{horaLocal.format(new Date(item.due_at))}</span>
+                  <span className="etiqueta">{horaLocal(item.due_at)}</span>
                 )}
                 <button
                   className="borrar"
