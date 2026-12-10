@@ -214,7 +214,6 @@ export default function Panel() {
                 <p className="vacio-titular">{titularVacio}</p>
                 <p>{textoVacio}</p>
                 <p className="vacio-atajo">
-                  <kbd>⌃</kbd>
                   <kbd>⌥</kbd>
                   <kbd>Space</kbd> para capturar
                 </p>

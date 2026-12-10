@@ -195,6 +195,6 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 | `⌘⇧N` lo usa Finder para "Nueva carpeta". | El atajo pisa otra función. | Atajo configurable. Elegir uno libre por defecto. |
 
 - [ ] Nombre de la app ("Hoy" es provisional).
-- [ ] Atajo por defecto.
+- [x] Atajo por defecto: ⌥Space (configurable en H4).
 - [ ] Intervalo por defecto del modo insistente (propuesta: 5 min).
 - [ ] ¿"Mañana" usa la misma hora o la hora por defecto?

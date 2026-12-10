@@ -39,7 +39,7 @@ npm test            # Vitest
 npm run typecheck   # TypeScript de la app, la config y los tests
 ```
 
-- **Atajo de captura:** `⌃⌥Space`. Se cambia en `ATAJO_CAPTURA` (`src-tauri/src/captura.rs`).
+- **Atajo de captura:** `⌥Space`. Se cambia en `ATAJO_CAPTURA` (`src-tauri/src/captura.rs`).
 - **Base de datos:** `~/Library/Application Support/com.rzubasti.hoy/hoy.db`. Las migraciones están en `src-tauri/migrations/` y se registran en `src-tauri/src/basedatos.rs`.
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). La hora de "esta tarde" está en `src/core/opciones.ts`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.

@@ -8,9 +8,11 @@ use crate::ventanas;
 pub const VENTANA_CAPTURA: &str = "captura";
 
 /// Atajo que abre y cierra la captura. Cámbialo aquí.
-/// ⌘⇧N lo usa Finder ("Nueva carpeta") y ⌥Space suelen cogerlo Raycast, Alfred o ChatGPT.
+/// ⌥Space: el más cómodo. Ojo: lo suelen coger Raycast, Alfred, ChatGPT o la terminal
+/// rápida de Ghostty. Descartados: ⌘⇧N (Finder, "Nueva carpeta"), ⌃⌥Space (macOS, cambiar
+/// de idioma del teclado) y ⌃Space (autocompletado en VS Code y JetBrains).
 /// Formato: modificadores (Cmd, Ctrl, Alt, Shift, CmdOrCtrl) + tecla, separados por "+".
-pub const ATAJO_CAPTURA: &str = "Ctrl+Alt+Space";
+pub const ATAJO_CAPTURA: &str = "Alt+Space";
 
 /// Plugin de atajos globales con el atajo de captura ya registrado.
 pub fn plugin_atajos<R: Runtime>() -> TauriPlugin<R> {
