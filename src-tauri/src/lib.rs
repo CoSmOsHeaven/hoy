@@ -1,6 +1,8 @@
+mod avisos;
 mod bandeja;
 mod basedatos;
 mod captura;
+mod programador;
 mod ventanas;
 
 use tauri::{Manager, WindowEvent};
@@ -11,6 +13,7 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(basedatos::plugin_sql())
         .plugin(captura::plugin_atajos())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             captura::cerrar_captura,
             bandeja::cerrar_panel
@@ -22,6 +25,8 @@ pub fn run() {
 
             app.manage(bandeja::CierrePorFoco::default());
             bandeja::crear(app.handle())?;
+            avisos::registrar(app.handle())?;
+            programador::arrancar(app.handle())?;
 
             // Esquinas redondeadas de verdad (ver ventanas::redondear).
             #[cfg(target_os = "macos")]
