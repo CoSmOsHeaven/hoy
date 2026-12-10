@@ -47,11 +47,11 @@ export TAURI_SIGNING_PRIVATE_KEY="$(cat "$CLAVE")"
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
 npm run tauri build -- --bundles app
 
-PAQUETES="src-tauri/target/release/bundle/macos"
+PAQUETES="src-tauri/target.noindex/release/bundle/macos"
 ACTUALIZACION="$PAQUETES/Halo.app.tar.gz"
 [[ -f "$ACTUALIZACION" && -f "$ACTUALIZACION.sig" ]] || fallo "No se generó la actualización firmada."
 
-SALIDA="src-tauri/target/release/publicar"
+SALIDA="src-tauri/target.noindex/release/publicar"
 rm -rf "$SALIDA" && mkdir -p "$SALIDA/dmg"
 
 echo "→ .dmg"
@@ -59,6 +59,7 @@ echo "→ .dmg"
 cp -R "$PAQUETES/Halo.app" "$SALIDA/dmg/"
 ln -s /Applications "$SALIDA/dmg/Aplicaciones"
 hdiutil create -volname Halo -srcfolder "$SALIDA/dmg" -ov -format UDZO "$SALIDA/Halo.dmg" >/dev/null
+rm -rf "$SALIDA/dmg" # la copia temporal de Halo.app ya está dentro del .dmg
 cp "$ACTUALIZACION" "$SALIDA/Halo.app.tar.gz"
 
 echo "→ latest.json"

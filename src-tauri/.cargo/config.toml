@@ -1,0 +1,4 @@
+# Compila en target.noindex: Spotlight ignora las carpetas que acaban en .noindex,
+# y así las copias de Halo.app que deja la compilación no salen al buscar "Halo".
+[build]
+target-dir = "target.noindex"
