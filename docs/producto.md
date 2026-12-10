@@ -38,7 +38,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
 | Completadas | Se tachan, desaparecen a los pocos segundos y quedan en un historial. |
 | Notas | Descripción en Markdown dentro de cada elemento. |
-| Interfaz | Desplegable en la barra de menú para el día a día y ventana completa para Bandeja, Próximos e historial. Manejo completo con teclado. Estética minimal con personalidad. |
+| Interfaz | Todo en el desplegable de la barra de menú: pestañas Hoy, Bandeja, Próximos y Hechas (historial), y un detalle para las notas. Manejo completo con teclado. Estética minimal con personalidad. |
 | Datos | SQLite local. Sin cuenta, sin red. |
 
 ## Fuera de la v1
@@ -78,7 +78,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 1. Clic en el icono de la barra (o un atajo) despliega el panel con Hoy.
 2. Arriba, las atrasadas. Luego, lo que tiene hora. Al final, lo que no tiene hora.
 3. Flechas para moverse. `Espacio` marca como hecho, `E` edita, `P` pospone, `I` cambia importante, `Supr` borra.
-4. Un botón o atajo abre la ventana completa con Bandeja, Próximos e historial.
+4. Tab o ⌘1–4 cambian de pestaña: Bandeja, Próximos y Hechas (lo completado de los últimos 30 días). ↩ abre el detalle de un elemento con sus notas.
 
 ### Aviso
 
@@ -134,7 +134,7 @@ flowchart TB
   subgraph UI["Interfaz · React + TypeScript"]
     modal["Modal de captura"]
     panel["Panel de la barra"]
-    win["Ventana completa"]
+    opciones["Opciones"]
   end
   logic["Lógica compartida (TS puro)<br/>parser · orden de Hoy · repetición"]
   repo["Capa repo<br/>único acceso a los datos"]
@@ -186,7 +186,7 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 | **H3 · Avisos** | Primero, la prueba de las notificaciones con acciones. Luego, el programador de avisos en Rust. Aviso a hora por defecto. | Un recordatorio avisa a su hora con la app en segundo plano. |
 | **H4 · Posponer e insistencia** | Hecho en el aviso; +10 min y Mañana desde el panel. Modo insistente (`!!`). Pantalla de opciones con el atajo configurable. | Respondes a un aviso sin abrir la app. |
 | **H5 · Repetición** | Parser de "cada…" a RRULE (H2 ya deja la fecha de la primera ocurrencia). Siguiente ocurrencia al completar. Tests. | "cada lunes 9:00" se crea, avisa y se regenera. |
-| **H6 · Ventana y pulido** | Ventana completa (Bandeja, Próximos, historial). Todos los atajos. Estética final y modo oscuro. Arranque al iniciar sesión. | Cubre todo el alcance de la v1. |
+| **H6 · Panel y pulido** | Historial como pestaña Hechas (30 días) y detalle con notas en Markdown, todo dentro del panel: no hay ventana completa (decidido en H6). Todos los atajos. Estética final y modo oscuro. Arranque al iniciar sesión. | Cubre todo el alcance de la v1. |
 
 ## Fases posteriores
 

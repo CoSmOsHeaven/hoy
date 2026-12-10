@@ -16,7 +16,7 @@ App de barra de menú para Mac donde capturas cualquier cosa en menos de 3 segun
 | H3 · Avisos | Notificaciones con acciones y programador en Rust | Hecho |
 | H4 · Posponer e insistencia | Hecho en el aviso, +10 min y Mañana desde el panel, modo insistente (`!!`), opciones | Hecho |
 | H5 · Repetición | "cada lunes 9:00" → RRULE, siguiente ocurrencia al completar | Hecho |
-| H6 · Ventana y pulido | Bandeja, Próximos, historial, teclado completo, estética | Siguiente |
+| H6 · Panel y pulido | Pestaña Hechas (historial de 30 días), detalle con notas en Markdown, atajos, abrir al iniciar sesión | Hecho |
 
 Después del MVP local: sincronización (Supabase), despliegue y móvil.
 
@@ -45,7 +45,12 @@ npm run typecheck   # TypeScript de la app, la config y los tests
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). La hora de "esta tarde" está en `src/core/opciones.ts`.
 - **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Los tests de Rust se pasan con `cargo test` dentro de `src-tauri/`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.
-- **Panel:** pestañas Hoy, Bandeja y Próximos. ↑↓ para moverse, Espacio para hecho, P para posponer 10 min, M para pasar a mañana, ⌫ para borrar, Tab/⇧Tab para cambiar de vista, ⌘, para las opciones y Esc para cerrar. En la captura, Enter guarda y cierra, y ⌘Enter guarda y sigue.
+- **Panel:** pestañas Hoy, Bandeja, Próximos y Hechas.
+  - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · I importante · ⌫ borrar.
+  - ↩ (o doble clic) abre el detalle: título y notas en Markdown. Esc vuelve a la lista; ⌘↩ también.
+  - Tab/⇧Tab o ⌘1–4 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
+- **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.
+- **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Opciones. En desarrollo no se toca.
 - **Salir:** clic derecho en el icono de la barra → Salir de Hoy.
 
 ## Probar el prototipo
