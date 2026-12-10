@@ -61,10 +61,12 @@ npm run typecheck   # TypeScript de la app, la config y los tests
 ## Publicar una versión
 
 ```sh
-scripts/publicar.sh 0.3.0 "Qué trae esta versión"
+npm run publicar                     # parche (0.2.1 → 0.2.2); notas = commits desde la anterior
+npm run publicar -- menor            # 0.3.0 (o mayor: 1.0.0)
+npm run publicar -- 0.5.0 "Notas"    # versión y notas a mano
 ```
 
-Desde `main` y sin cambios pendientes. Sube la versión, pasa los tests, compila, firma la actualización, crea el `.dmg` y el `latest.json`, hace commit y tag, y publica la release en GitHub. Las apps instaladas la verán en su próxima consulta.
+Desde `main` y sin cambios pendientes. Enseña la versión y las notas y pide confirmación. Luego sube la versión, pasa los tests, compila, firma la actualización, crea el `.dmg` y el `latest.json`, hace commit y tag, y publica la release en GitHub. Las apps instaladas la verán en su próxima consulta.
 
 - **La clave privada** está en `~/.tauri/halo.key` (la pública, en `tauri.conf.json`). No está en el repo: guárdala también en un sitio seguro. Sin ella, las apps instaladas no aceptan actualizaciones y habría que reinstalar a mano.
 - **`npm run tauri build` a mano** necesita la clave, porque también genera la actualización firmada: `TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/halo.key)" npm run tauri build`.

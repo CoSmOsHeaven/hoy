@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Publica una versión de Halo en GitHub Releases, de donde la app se actualiza sola.
 #
-#   scripts/publicar.sh 0.2.0 "Qué trae esta versión"
+#   npm run publicar                      # parche: 0.2.1 → 0.2.2; notas = commits desde la anterior
+#   npm run publicar -- menor             # 0.2.1 → 0.3.0  (también: mayor, o patch/minor/major)
+#   npm run publicar -- 0.5.0 "Notas"     # versión y notas concretas
+#
+# En una terminal, antes de publicar enseña la versión y las notas y pide confirmación.
 #
 # 1. Pone la versión en package.json, tauri.conf.json y Cargo.toml, y hace commit y tag.
 # 2. Compila en release y firma la actualización con la clave privada (~/.tauri/halo.key).
@@ -17,16 +21,39 @@ CLAVE="${HALO_CLAVE:-$HOME/.tauri/halo.key}"
 
 fallo() { echo "✗ $*" >&2; exit 1; }
 
-VERSION="${1:-}"
-NOTAS="${2:-}"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "Uso: scripts/publicar.sh X.Y.Z \"notas\""
-
 cd "$(dirname "$0")/.."
+
+# Rust instalado con Homebrew (rustup) no siempre está en el PATH de npm.
+command -v cargo >/dev/null || export PATH="$HOME/homebrew/opt/rustup/bin:/opt/homebrew/opt/rustup/bin:$PATH"
+
+ACTUAL="$(node -p 'require("./package.json").version')"
+IFS=. read -r MAY MEN PAR <<<"$ACTUAL"
+case "${1:-parche}" in
+  parche | patch) VERSION="$MAY.$MEN.$((PAR + 1))" ;;
+  menor | minor) VERSION="$MAY.$((MEN + 1)).0" ;;
+  mayor | major) VERSION="$((MAY + 1)).0.0" ;;
+  *) VERSION="$1" ;;
+esac
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "Uso: npm run publicar -- [parche|menor|mayor|X.Y.Z] [\"notas\"]"
+
+# Sin notas: los commits desde la versión anterior, uno por línea.
+NOTAS="${2:-}"
+if [[ -z "$NOTAS" ]]; then
+  ANTERIOR="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  NOTAS="$(git log --no-merges --format='- %s' ${ANTERIOR:+"$ANTERIOR"..HEAD} | grep -v '^- Versión ' || true)"
+fi
 [[ "$(git branch --show-current)" == "main" ]] || fallo "Hay que publicar desde main."
 git diff --quiet && git diff --cached --quiet || fallo "Hay cambios sin commit."
 [[ -f "$CLAVE" ]] || fallo "No encuentro la clave privada en $CLAVE."
 git rev-parse "v$VERSION" >/dev/null 2>&1 && fallo "La versión v$VERSION ya existe."
 command -v gh >/dev/null || fallo "Falta gh (GitHub CLI)."
+
+echo "Halo $ACTUAL → $VERSION"
+echo "${NOTAS:-(sin notas)}"
+if [[ -t 0 ]]; then
+  read -r -p "¿Publicar? [s/N] " RESPUESTA
+  [[ "$RESPUESTA" =~ ^[sS]$ ]] || fallo "Cancelado."
+fi
 
 echo "→ Versión $VERSION"
 npm version "$VERSION" --no-git-tag-version --allow-same-version >/dev/null
