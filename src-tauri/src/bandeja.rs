@@ -1,12 +1,14 @@
 //! Icono de la barra de menú (bandeja del sistema) y panel "Hoy".
 
 use tauri::{
+    AppHandle, Manager, Runtime,
     image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
 };
 use tauri_plugin_positioner::{Position, WindowExt};
+
+use crate::ventanas;
 
 pub const VENTANA_PANEL: &str = "panel";
 
@@ -48,10 +50,18 @@ fn alternar_panel(app: &AppHandle) {
         return;
     };
     if panel.is_visible().unwrap_or(false) {
-        let _ = panel.hide();
+        ventanas::ocultar(app, &panel);
     } else {
         let _ = panel.move_window(Position::TrayBottomCenter);
         let _ = panel.show();
         let _ = panel.set_focus();
+    }
+}
+
+/// Esc en el panel.
+#[tauri::command]
+pub fn cerrar_panel<R: Runtime>(app: AppHandle<R>) {
+    if let Some(panel) = app.get_webview_window(VENTANA_PANEL) {
+        ventanas::ocultar(&app, &panel);
     }
 }

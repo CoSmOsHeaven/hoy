@@ -1,9 +1,9 @@
 //! Atajo global y ventana de captura.
 
-use tauri::{plugin::TauriPlugin, AppHandle, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, plugin::TauriPlugin};
 use tauri_plugin_global_shortcut::{Builder, ShortcutState};
 
-use crate::bandeja::VENTANA_PANEL;
+use crate::ventanas;
 
 pub const VENTANA_CAPTURA: &str = "captura";
 
@@ -30,7 +30,7 @@ fn alternar<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     if ventana.is_visible().unwrap_or(false) {
-        cerrar(app, &ventana);
+        ventanas::ocultar(app, &ventana);
     } else {
         let _ = ventana.center();
         let _ = ventana.show();
@@ -38,26 +38,10 @@ fn alternar<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Oculta la captura y devuelve el foco a la app de la que venías.
-fn cerrar<R: Runtime>(app: &AppHandle<R>, ventana: &WebviewWindow<R>) {
-    let _ = ventana.hide();
-    // Si el panel está abierto, no ocultamos la app entera (se iría con ella).
-    #[cfg(target_os = "macos")]
-    {
-        let panel_visible = app
-            .get_webview_window(VENTANA_PANEL)
-            .and_then(|p| p.is_visible().ok())
-            .unwrap_or(false);
-        if !panel_visible {
-            let _ = app.hide();
-        }
-    }
-}
-
 /// Esc en la ventana de captura.
 #[tauri::command]
 pub fn cerrar_captura<R: Runtime>(app: AppHandle<R>) {
     if let Some(ventana) = app.get_webview_window(VENTANA_CAPTURA) {
-        cerrar(&app, &ventana);
+        ventanas::ocultar(&app, &ventana);
     }
 }

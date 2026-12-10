@@ -1,6 +1,7 @@
 mod bandeja;
 mod basedatos;
 mod captura;
+mod ventanas;
 
 use tauri::WindowEvent;
 
@@ -10,7 +11,10 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(basedatos::plugin_sql())
         .plugin(captura::plugin_atajos())
-        .invoke_handler(tauri::generate_handler![captura::cerrar_captura])
+        .invoke_handler(tauri::generate_handler![
+            captura::cerrar_captura,
+            bandeja::cerrar_panel
+        ])
         .setup(|app| {
             // Sin icono en el Dock ni menú de app: vivimos solo en la barra de menú.
             #[cfg(target_os = "macos")]

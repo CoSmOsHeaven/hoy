@@ -5,7 +5,7 @@
 //! gracias a `plugins.sql.preload` en tauri.conf.json, y en ese momento se
 //! aplican las migraciones pendientes (sqlx las apunta en `_sqlx_migrations`).
 
-use tauri::{plugin::TauriPlugin, Runtime};
+use tauri::{Runtime, plugin::TauriPlugin};
 use tauri_plugin_sql::{Migration, MigrationKind, PluginConfig};
 
 /// Debe coincidir con `plugins.sql.preload` y con src/data/repo.ts.
