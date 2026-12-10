@@ -39,5 +39,5 @@ panic = "abort"
 strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSWindow", "NSResponder", "NSView", "NSColor", "NSGraphics", "NSHapticFeedback", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSWindow", "NSResponder", "NSView", "NSColor", "NSGraphics", "NSHapticFeedback", "NSAnimation", "NSAnimationContext", "objc2-quartz-core"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer"] }
