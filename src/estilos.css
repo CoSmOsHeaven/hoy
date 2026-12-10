@@ -905,3 +905,31 @@ textarea.detalle-notas::placeholder {
   border-left: 2px solid var(--linea);
   color: var(--suave);
 }
+
+/* Captura con notas (Tab): el título arriba y el campo de notas ocupa el resto. */
+.captura.con-notas {
+  justify-content: flex-start;
+  padding: 18px 22px 16px;
+}
+
+.captura-notas {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radio);
+  outline: 0;
+  resize: none;
+  background: var(--relleno);
+  color: var(--texto);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  caret-color: var(--acento);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.captura-notas::placeholder {
+  color: var(--tenue);
+}

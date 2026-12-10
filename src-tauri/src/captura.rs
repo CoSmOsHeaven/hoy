@@ -9,6 +9,11 @@ use crate::ventanas;
 
 pub const VENTANA_CAPTURA: &str = "captura";
 
+/// Tamaño de la captura (puntos). Deben coincidir con tauri.conf.json; con notas (Tab) crece hacia abajo.
+const ANCHO: f64 = 620.0;
+const ALTO: f64 = 96.0;
+const ALTO_CON_NOTAS: f64 = 250.0;
+
 /// Atajo por defecto para abrir y cerrar la captura; se cambia en Opciones (clave "atajo").
 /// ⌥Space: el más cómodo. Ojo: lo suelen coger Raycast, Alfred, ChatGPT o la terminal
 /// rápida de Ghostty. Descartados: ⌘⇧N (Finder, "Nueva carpeta"), ⌃⌥Space (macOS, cambiar
@@ -38,6 +43,8 @@ fn alternar<R: Runtime>(app: &AppHandle<R>) {
     if ventana.is_visible().unwrap_or(false) {
         ventanas::ocultar(app, &ventana);
     } else {
+        // Siempre se abre en su tamaño normal, aunque la última vez se abrieran las notas.
+        let _ = ventana.set_size(tauri::LogicalSize::new(ANCHO, ALTO));
         let _ = ventana.center();
         ventanas::mostrar(&ventana);
     }
@@ -86,6 +93,18 @@ pub fn cambiar_atajo<R: Runtime>(app: AppHandle<R>, atajo: String) -> Result<(),
                 "No se pudo usar «{atajo}»: {e}. Puede que otra app lo tenga cogido."
             ))
         }
+    }
+}
+
+/// Tab en la captura abre las notas: la ventana crece para el campo de texto.
+#[tauri::command]
+pub fn ajustar_captura<R: Runtime>(app: AppHandle<R>, con_notas: bool) {
+    if let Some(ventana) = app.get_webview_window(VENTANA_CAPTURA) {
+        let alto = if con_notas { ALTO_CON_NOTAS } else { ALTO };
+        let _ = ventana.set_size(tauri::LogicalSize::new(ANCHO, alto));
+        // La sombra se calcula con la forma de la ventana: hay que rehacerla al cambiar de tamaño.
+        #[cfg(target_os = "macos")]
+        ventanas::redondear(&ventana);
     }
 }
 

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react-sync";
 import { describirCuando } from "../core/formato";
 import { interpretar } from "../core/lenguaje";
 import { OPCIONES_POR_DEFECTO, type Opciones } from "../core/opciones";
+import { limpiarNotas } from "../core/notas";
 import { repo } from "../data/repo";
 import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj, IconoRepetir } from "./iconos";
 import { deRrule, describirRepeticion } from "../core/repeticion";
@@ -13,7 +14,11 @@ const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
 
 export default function Captura() {
   const input = useRef<HTMLInputElement>(null);
+  const campoNotas = useRef<HTMLTextAreaElement>(null);
   const [texto, setTexto] = useState("");
+  /** Tab abre un campo de notas debajo (la ventana crece). */
+  const [conNotas, setConNotas] = useState(false);
+  const [notas, setNotas] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardadas, setGuardadas] = useState(0);
   const [opciones, setOpciones] = useState<Opciones>(OPCIONES_POR_DEFECTO);
@@ -21,6 +26,8 @@ export default function Captura() {
   // La ventana se crea oculta al arrancar: al mostrarse, se limpia y se da el foco al campo.
   const alAbrir = useCallback(() => {
     setTexto("");
+    setNotas("");
+    setConNotas(false); // Rust ya la abre en su tamaño normal
     setError(null);
     setGuardadas(0);
     input.current?.focus();
@@ -39,8 +46,9 @@ export default function Captura() {
     if (!entendido) return;
     const { title, due_at, has_time, important, insistent, rrule } = entendido;
     try {
-      await repo.items.crear({ title, due_at, has_time, important, insistent, rrule });
+      await repo.items.crear({ title, due_at, has_time, important, insistent, rrule, notes: limpiarNotas(notas) });
       setTexto("");
+      setNotas("");
       setError(null);
       if (seguir) setGuardadas((n) => n + 1);
       else await invoke("cerrar_captura");
@@ -71,9 +79,16 @@ export default function Captura() {
     }
   }
 
+  function abrirNotas(abrir: boolean) {
+    setConNotas(abrir);
+    invoke("ajustar_captura", { conNotas: abrir });
+    if (abrir) requestAnimationFrame(() => campoNotas.current?.focus());
+    else input.current?.focus();
+  }
+
   return (
     <motion.main
-      className="captura"
+      className={conNotas ? "captura con-notas" : "captura"}
       data-tauri-drag-region
       variants={ENTRADA_VENTANA}
       initial="oculta"
@@ -86,6 +101,10 @@ export default function Captura() {
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") invoke("cerrar_captura");
+            if (e.key === "Tab" && !e.shiftKey) {
+              e.preventDefault();
+              abrirNotas(true);
+            }
             if (e.key === "Enter") {
               e.preventDefault();
               guardar(e.metaKey);
@@ -143,6 +162,32 @@ export default function Captura() {
           ))}
         </AnimatePresence>
       </div>
+
+      {conNotas && (
+        <motion.textarea
+          ref={campoNotas}
+          className="captura-notas"
+          value={notas}
+          onChange={(e) => setNotas(e.target.value)}
+          placeholder="Notas… (Markdown). ⌘↩ guarda · ⇧Tab vuelve al título"
+          spellCheck={false}
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.15 }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") invoke("cerrar_captura");
+            if (e.key === "Tab" && e.shiftKey) {
+              e.preventDefault();
+              if (!limpiarNotas(notas)) abrirNotas(false);
+              else input.current?.focus();
+            }
+            if (e.key === "Enter" && e.metaKey) {
+              e.preventDefault();
+              guardar(false);
+            }
+          }}
+        />
+      )}
     </motion.main>
   );
 }

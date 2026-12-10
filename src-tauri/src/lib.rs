@@ -25,6 +25,7 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             captura::cerrar_captura,
+            captura::ajustar_captura,
             captura::cambiar_atajo,
             opciones::abrir_opciones,
             opciones::cerrar_opciones,
