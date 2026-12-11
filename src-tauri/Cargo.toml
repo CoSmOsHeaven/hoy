@@ -1,6 +1,6 @@
 [package]
 name = "hoy"
-version = "0.2.1"
+version = "0.2.2"
 description = "Hoy: tareas y recordatorios en la barra de menú"
 authors = ["Rubén Zubasti"]
 edition = "2024"
