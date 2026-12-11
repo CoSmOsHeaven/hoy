@@ -42,6 +42,7 @@ pub fn run() {
 
             app.manage(bandeja::CierrePorFoco::default());
             app.manage(bandeja::IconoActual::default());
+            app.manage(bandeja::RectIcono::default());
             app.manage(captura::AtajoActual::default());
             captura::registrar_atajo(app.handle(), basedatos::leer_ajuste(app.handle(), "atajo"));
             bandeja::crear(app.handle())?;

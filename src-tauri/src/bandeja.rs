@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{
-    AppHandle, Manager, Runtime,
+    AppHandle, LogicalPosition, Manager, Runtime, WebviewWindow,
     image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -22,6 +22,14 @@ pub const VENTANA_PANEL: &str = "panel";
 /// esto, el clic lo volvería a abrir. Se guarda como estado de la app (`app.manage`).
 #[derive(Default)]
 pub struct CierrePorFoco(Mutex<Option<Instant>>);
+
+/// Dónde está el icono en la barra (en píxeles de su pantalla), según el último evento.
+/// Sirve para abrir el panel debajo también cuando no viene de un clic (un aviso).
+#[derive(Default)]
+pub struct RectIcono(Mutex<Option<tauri::Rect>>);
+
+/// Separación mínima del panel con los bordes de la pantalla.
+const MARGEN_BORDE: f64 = 8.0;
 
 /// Un clic en el icono que llegue antes de este margen se toma como "cerrar".
 const MARGEN_CLIC_TRAS_CIERRE: Duration = Duration::from_millis(300);
@@ -63,6 +71,12 @@ pub fn crear(app: &AppHandle) -> tauri::Result<()> {
         .on_tray_icon_event(|tray, event| {
             // El positioner necesita ver los eventos para saber dónde está el icono.
             tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
+            if let TrayIconEvent::Click { rect, .. }
+            | TrayIconEvent::Enter { rect, .. }
+            | TrayIconEvent::Move { rect, .. } = &event
+            {
+                *tray.app_handle().state::<RectIcono>().0.lock().unwrap() = Some(*rect);
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -89,7 +103,7 @@ fn alternar_panel(app: &AppHandle) {
     if panel.is_visible().unwrap_or(false) {
         ventanas::ocultar(app, &panel);
     } else if !recien_cerrado {
-        let _ = panel.move_window(Position::TrayBottomCenter);
+        colocar_bajo_el_icono(app, &panel);
         ventanas::mostrar(&panel);
     }
 }
@@ -97,8 +111,54 @@ fn alternar_panel(app: &AppHandle) {
 /// Abre el panel bajo el icono (p. ej. al hacer clic en un aviso).
 pub fn abrir_panel(app: &AppHandle) {
     if let Some(panel) = app.get_webview_window(VENTANA_PANEL) {
-        let _ = panel.move_window(Position::TrayBottomCenter);
+        colocar_bajo_el_icono(app, &panel);
         ventanas::mostrar(&panel);
+    }
+}
+
+/// Centra el panel bajo el icono de la barra, sin salirse de su pantalla.
+///
+/// Se calcula en puntos (coordenadas lógicas), que en macOS son las mismas en todas las
+/// pantallas. El icono da su posición en píxeles de *su* pantalla: con un monitor externo
+/// a 1× y el portátil a 2×, el positioner mezclaba escalas y dejaba el panel fuera de la vista.
+fn colocar_bajo_el_icono(app: &AppHandle, panel: &WebviewWindow) {
+    let rect = *app.state::<RectIcono>().0.lock().unwrap();
+    let posicion = rect.and_then(|rect| {
+        let pos = rect.position.to_physical::<f64>(1.0);
+        let tam = rect.size.to_physical::<f64>(1.0);
+        let ancho = panel
+            .outer_size()
+            .ok()?
+            .to_logical::<f64>(panel.scale_factor().ok()?)
+            .width;
+        // La pantalla del icono es aquella en la que su posición, pasada a puntos con la
+        // escala de esa pantalla, cae dentro de ella.
+        app.available_monitors().ok()?.into_iter().find_map(|m| {
+            let escala = m.scale_factor();
+            let (mx, my) = (
+                m.position().x as f64 / escala,
+                m.position().y as f64 / escala,
+            );
+            let mw = m.size().width as f64 / escala;
+            let mh = m.size().height as f64 / escala;
+            let (x, y) = (pos.x / escala, pos.y / escala);
+            let dentro = x >= mx && x < mx + mw && y >= my && y < my + mh;
+            dentro.then(|| {
+                let centro = x + tam.width / escala / 2.0;
+                let x =
+                    (centro - ancho / 2.0).clamp(mx + MARGEN_BORDE, mx + mw - ancho - MARGEN_BORDE);
+                LogicalPosition::new(x, y + tam.height / escala)
+            })
+        })
+    });
+    match posicion {
+        Some(p) => {
+            let _ = panel.set_position(p);
+        }
+        // Sin datos del icono (no debería pasar), el cálculo del positioner.
+        None => {
+            let _ = panel.move_window(Position::TrayBottomCenter);
+        }
     }
 }
 
