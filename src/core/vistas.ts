@@ -75,3 +75,30 @@ export function diaDeCompletado(item: Item): string {
   const d = new Date(item.completed_at!);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+/** Ya pasó su hora hoy (con hora, de hoy, sin completar): en Hoy se ve más apagado. */
+export function yaPaso(item: Item, ahora: Date): boolean {
+  return (
+    pendiente(item) &&
+    item.has_time &&
+    item.due_at !== null &&
+    !esAtrasado(item, ahora) &&
+    new Date(item.due_at) <= ahora
+  );
+}
+
+/**
+ * Dónde va el marcador "ahora" en la lista de Hoy: el índice de la fila delante de la que
+ * se pinta. Va antes de lo primero con hora que aún no ha llegado o, si ya pasó todo, justo
+ * después de lo último con hora. Sin nada con hora hoy no hay marcador (null).
+ */
+export function indiceDeAhora(lista: Item[], ahora: Date): number | null {
+  let ultimo = -1;
+  for (let i = 0; i < lista.length; i++) {
+    const item = lista[i];
+    if (!item.has_time || item.due_at === null || esAtrasado(item, ahora)) continue;
+    if (new Date(item.due_at) > ahora) return i;
+    ultimo = i;
+  }
+  return ultimo >= 0 ? ultimo + 1 : null;
+}

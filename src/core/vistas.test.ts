@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "./item";
-import { diaDeCompletado, esAtrasado, itemsDeHoy, itemsHechos, itemsProximos } from "./vistas";
+import { diaDeCompletado, esAtrasado, indiceDeAhora, itemsDeHoy, itemsHechos, itemsProximos, yaPaso } from "./vistas";
 
 // Los tests corren con TZ=Europe/Madrid (vite.config.ts). Hoy = 10 dic 2026, 12:00 en Madrid.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -93,5 +93,31 @@ describe("itemsHechos", () => {
   it("agrupa por día local", () => {
     expect(diaDeCompletado(anoche)).toBe("2026-12-09");
     expect(diaDeCompletado(hecha)).toBe("2026-12-10");
+  });
+});
+
+describe("ahora en la lista de Hoy", () => {
+  const hoy1500 = item({ title: "hoy 15:00", due_at: "2026-12-10T14:00:00.000Z", has_time: true });
+
+  it("va antes de lo primero con hora que aún no ha llegado", () => {
+    const lista = [ayerConHora, hoy0930, hoy1500, hoy2330, hoySinHora, bandejaNueva];
+    expect(indiceDeAhora(lista, ahora)).toBe(2);
+  });
+
+  it("si ya pasó todo lo que tiene hora, va justo después", () => {
+    const lista = [ayerConHora, hoy0930, hoySinHora];
+    expect(indiceDeAhora(lista, ahora)).toBe(2);
+  });
+
+  it("sin nada con hora hoy no hay marcador (lo atrasado no cuenta)", () => {
+    expect(indiceDeAhora([ayerConHora, hoySinHora, bandejaNueva], ahora)).toBeNull();
+    expect(indiceDeAhora([], ahora)).toBeNull();
+  });
+
+  it("yaPaso: con hora, de hoy y anterior a ahora", () => {
+    expect(yaPaso(hoy0930, ahora)).toBe(true);
+    expect(yaPaso(hoy1500, ahora)).toBe(false);
+    expect(yaPaso(ayerConHora, ahora)).toBe(false);
+    expect(yaPaso(hoySinHora, ahora)).toBe(false);
   });
 });

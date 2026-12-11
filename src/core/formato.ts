@@ -45,3 +45,14 @@ export function describirDiaPasado(fecha: Date, ahora: Date): string {
   if (dias === 1) return "Ayer";
   return describirDia(fecha);
 }
+
+const formatoDiaCorto = new Intl.DateTimeFormat("es-ES", { weekday: "short" });
+
+/** Cuándo tocaba algo atrasado, corto para la columna de la hora: "ayer", "lun", "9 dic". */
+export function describirAtraso(due_at: string, ahora: Date): string {
+  const fecha = new Date(due_at);
+  const dias = diasEntre(fecha, ahora);
+  if (dias === 1) return "ayer";
+  if (dias < 7) return formatoDiaCorto.format(fecha).replace(".", "");
+  return formatoFecha.format(fecha).replace(".", "");
+}

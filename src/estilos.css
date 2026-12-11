@@ -89,121 +89,21 @@ kbd {
 /* ───────── Panel ───────── */
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
 .cabecera {
-  padding: 16px 20px 12px;
+  padding: 16px 20px 10px;
 }
 
 .fecha {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   font-size: 12px;
   font-weight: 500;
   color: var(--suave);
-}
-
-/* Línea del día: lo pasado, el sol en la hora actual y una marca por cada cosa con hora. */
-.linea-dia {
-  position: relative;
-  height: 26px;
-  margin: 0 4px 8px;
-}
-
-.linea-dia-pista {
-  position: absolute;
-  top: 12px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--relleno-fuerte);
-  overflow: hidden;
-}
-
-.linea-dia-pasado {
-  height: 100%;
-  background: var(--tenue);
-}
-
-.linea-dia-marca {
-  position: absolute;
-  top: 8px;
-  width: 2px;
-  height: 10px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--suave);
-  transform-origin: center;
-}
-
-.linea-dia-marca::before {
-  /* Zona de ratón más ancha que la marca. */
-  content: "";
-  position: absolute;
-  inset: -6px -5px;
-}
-
-.linea-dia-marca.importante {
-  background: var(--acento);
-}
-
-.linea-dia-marca.pasada {
-  opacity: 0.45;
-}
-
-.linea-dia-sol {
-  position: absolute;
-  top: 9px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  border-radius: 50%;
-  background: var(--acento);
-  box-shadow: 0 0 0 2px var(--acento-suave);
-}
-
-.linea-dia-brillo {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--acento);
-}
-
-.linea-dia-etiqueta {
-  position: absolute;
-  bottom: 18px;
-  max-width: 220px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: var(--relleno-fuerte);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  font-size: 11.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transform: translateX(-50%);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.linea-dia-hora {
-  position: absolute;
-  top: 17px;
-  font-size: 9.5px;
-  color: var(--tenue);
-  font-variant-numeric: tabular-nums;
-}
-
-.linea-dia-hora.inicio {
-  left: 0;
-}
-
-.linea-dia-hora.fin {
-  right: 0;
 }
 
 /* Pestañas como texto: la activa, grande, negrita y subrayada; las demás, pequeñas y grises.
@@ -287,7 +187,8 @@ kbd {
 .lista {
   position: relative; /* para las filas que salen (popLayout) */
   margin: 0;
-  padding: 2px 10px 10px;
+  /* Abajo deja sitio a la pista "⌘ atajos". */
+  padding: 2px 10px 28px;
   list-style: none;
 }
 
@@ -385,25 +286,131 @@ kbd {
   font-weight: 600;
 }
 
-.etiqueta {
+
+/* Columna de la hora (Hoy y Hechas): la lista se lee como una agenda. */
+.hora {
   flex: none;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--relleno);
-  font-size: 11.5px;
+  width: 40px;
+  margin-right: -2px;
+  text-align: right;
+  font-size: 12px;
   font-weight: 500;
+  letter-spacing: -0.01em;
   color: var(--suave);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hora.atrasada {
+  color: var(--rojo);
+}
+
+/* Lo que ya pasó hoy se apaga un poco: lo que queda está debajo de "ahora". */
+.pasada .hora {
+  color: var(--tenue);
+}
+
+.pasada:not(.hecha) .titulo-texto {
+  opacity: 0.6;
+}
+
+.pospuesta,
+.cuando {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-.etiqueta.pospuesta {
-  background: var(--acento-suave);
+.pospuesta {
   color: var(--acento);
 }
 
-.etiqueta.atrasada {
-  background: color-mix(in srgb, var(--rojo) 14%, transparent);
-  color: var(--rojo);
+.cuando {
+  color: var(--suave);
+}
+
+/* El marcador "ahora": el sol de la antigua línea del día, metido en la lista. */
+.ahora {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 22px;
+  margin: 2px 0;
+  padding: 0 10px;
+  list-style: none;
+  pointer-events: none;
+}
+
+.ahora .hora {
+  color: var(--acento);
+  font-weight: 650;
+}
+
+.ahora-punto {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+}
+
+.ahora-punto i {
+  grid-area: 1 / 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 0 2px var(--acento-suave);
+}
+
+.ahora-punto .ahora-brillo {
+  box-shadow: none;
+}
+
+.ahora-raya {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--acento), transparent);
+  opacity: 0.55;
+}
+
+/* Atajos al mantener ⌘: en la fila seleccionada y sobre las pestañas. */
+.atajos-fila {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+}
+
+.atajos-fila kbd,
+.atajo-pestaña kbd {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--suave);
+}
+
+.atajo-pestaña {
+  margin-left: 5px;
+  align-self: center;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.pista-cmd {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  font-size: 11px;
+  color: var(--tenue);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.pista-cmd.oculta {
+  opacity: 0;
 }
 
 .borrar {
@@ -484,12 +491,18 @@ kbd {
 }
 
 .ayuda {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px 12px;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--linea);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   font-size: 11.5px;
   /* A medio camino: que se lea si lo buscas, pero que no tire de la vista. */
   color: var(--medio);
@@ -761,7 +774,7 @@ kbd {
   flex-direction: column;
   gap: 8px;
   height: 100%;
-  padding: 4px 20px 12px;
+  padding: 4px 20px 30px;
   outline: none;
 }
 

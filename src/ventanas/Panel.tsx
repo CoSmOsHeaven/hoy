@@ -2,14 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "rea
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion, type Variants } from "motion/react-sync";
 import type { Item } from "../core/item";
-import { describirCuando, describirDia, describirDiaPasado, horaLocal } from "../core/formato";
+import { describirAtraso, describirCuando, describirDia, describirDiaPasado, horaLocal } from "../core/formato";
 import {
   diaDeCompletado,
   esAtrasado,
+  indiceDeAhora,
   inicioDelHistorial,
   itemsDeHoy,
   itemsHechos,
   itemsProximos,
+  yaPaso,
 } from "../core/vistas";
 import { teclasDeAtajo } from "../core/atajos";
 import { OPCIONES_POR_DEFECTO } from "../core/opciones";
@@ -19,7 +21,6 @@ import Detalle from "./Detalle";
 import { repo } from "../data/repo";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
-import LineaDelDia from "./LineaDelDia";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "proximos" | "hechas";
@@ -66,6 +67,8 @@ export default function Panel() {
   /** Completar devuelve la siguiente ocurrencia de lo que se repite: deshacer la borra. */
   const siguientes = useRef(new Map<string, Promise<string | null>>());
   const filas = useRef(new Map<string, HTMLLIElement>());
+  /** ⌘ pulsado: los atajos salen junto a lo que manejan (no hay pie fijo de ayuda). */
+  const conCmd = useConCmd();
 
   const cargar = useCallback(() => {
     setAhora(new Date());
@@ -289,6 +292,7 @@ export default function Panel() {
   }, [lista.length, seleccionado, vista, alternar, borrar, irA, detalleId]);
 
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
+  const indiceAhora = vista === "hoy" ? indiceDeAhora(lista, ahora) : null;
 
   return (
     <motion.main
@@ -304,13 +308,9 @@ export default function Panel() {
     >
       <header className="cabecera">
         <p className="fecha">{describirDia(ahora)}</p>
-        <LineaDelDia
-          items={visibles.hoy.filter((i) => !esAtrasado(i, ahora) && !completando.has(i.id))}
-          ahora={ahora}
-        />
         {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
         <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>
-          {VISTAS.map((v) => (
+          {VISTAS.map((v, n) => (
             <motion.button
               key={v.id}
               // layout: el tamaño cambia de golpe y Motion anima la transición con
@@ -324,6 +324,11 @@ export default function Panel() {
               <span className="pestaña-nombre">{v.nombre}</span>
               {v.id !== "hechas" && visibles[v.id].length > 0 && (
                 <span className="cuenta">{visibles[v.id].length}</span>
+              )}
+              {conCmd && (
+                <span className="atajo-pestaña">
+                  <kbd>⌘{n + 1}</kbd>
+                </span>
               )}
             </motion.button>
           ))}
@@ -385,6 +390,8 @@ export default function Panel() {
                           vista={vista}
                           ahora={ahora}
                           seleccionada={item === seleccionado}
+                          pasada={vista === "hoy" && yaPaso(item, ahora)}
+                          conCmd={conCmd}
                           hecha={vista === "hechas" || completando.has(item.id)}
                           alSeleccionar={() => setSeleccion(i)}
                           alAbrir={() => setDetalleId(item.id)}
@@ -405,14 +412,17 @@ export default function Panel() {
                       } else if (vista === "hoy" && item.due_at === null && i > 0 && lista[i - 1].due_at !== null) {
                         grupo = ["sin-fecha", "Sin fecha"];
                       }
-                      if (!grupo) return [fila];
-                      return [
-                        <motion.li key={grupo[0]} className="grupo" layout="position" exit={{ opacity: 0 }}>
-                          {grupo[1]}
-                        </motion.li>,
-                        fila,
-                      ];
+                      const antes = [];
+                      if (vista === "hoy" && i === indiceAhora) antes.push(<Ahora key="ahora" ahora={ahora} />);
+                      if (grupo)
+                        antes.push(
+                          <motion.li key={grupo[0]} className="grupo" layout="position" exit={{ opacity: 0 }}>
+                            {grupo[1]}
+                          </motion.li>,
+                        );
+                      return [...antes, fila];
                     })}
+                    {vista === "hoy" && indiceAhora === lista.length && <Ahora key="ahora" ahora={ahora} />}
                   </AnimatePresence>
                 </ul>
               )}
@@ -421,9 +431,16 @@ export default function Panel() {
         </AnimatePresence>
       </div>
 
-      <footer className="ayuda">
-        {enDetalle ? (
-          <>
+      {/* Sin pie fijo: los atajos de la fila salen al mantener ⌘; en el detalle, aquí abajo. */}
+      <AnimatePresence>
+        {conCmd && enDetalle && (
+          <motion.footer
+            className="ayuda"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+          >
             <span>
               <kbd>Esc</kbd> volver
             </span>
@@ -432,38 +449,12 @@ export default function Panel() {
               <kbd>↩</kbd> listo
             </span>
             <span>clic en las notas para editarlas</span>
-          </>
-        ) : vista === "hechas" ? (
-          <span>
-            <kbd>Espacio</kbd> reabrir
-          </span>
-        ) : (
-          <>
-            <span>
-              <kbd>Espacio</kbd> hecho
-            </span>
-            <span>
-              <kbd>P</kbd> +10 min
-            </span>
-            <span>
-              <kbd>M</kbd> mañana
-            </span>
-          </>
+          </motion.footer>
         )}
-        {!enDetalle && (
-          <>
-            <span>
-              <kbd>↩</kbd> abrir
-            </span>
-            <span>
-              <kbd>⌫</kbd> borrar
-            </span>
-            <span>
-              <kbd>Tab</kbd> vista
-            </span>
-          </>
-        )}
-      </footer>
+      </AnimatePresence>
+      <span className={conCmd ? "pista-cmd oculta" : "pista-cmd"} aria-hidden>
+        ⌘ atajos
+      </span>
     </motion.main>
   );
 }
@@ -473,6 +464,9 @@ interface PropsFila {
   vista: Vista;
   ahora: Date;
   seleccionada: boolean;
+  /** En Hoy, ya pasó su hora: se ve más apagada. */
+  pasada: boolean;
+  conCmd: boolean;
   hecha: boolean;
   alSeleccionar: () => void;
   alAbrir: () => void;
@@ -484,18 +478,26 @@ interface PropsFila {
 }
 
 function Fila(props: PropsFila) {
-  const { item, vista, ahora, seleccionada, hecha, alSeleccionar, alAbrir, alAlternarHecho, alBorrar, refFila, ref } =
-    props;
-  const clases = ["fila", hecha && "hecha", item.important && "importante"].filter(Boolean).join(" ");
+  const { item, vista, ahora, seleccionada, pasada, conCmd, hecha } = props;
+  const { alSeleccionar, alAbrir, alAlternarHecho, alBorrar, refFila, ref } = props;
+  const atrasada = esAtrasado(item, ahora);
+  const clases = ["fila", hecha && "hecha", item.important && "importante", pasada && "pasada"]
+    .filter(Boolean)
+    .join(" ");
   const regla = item.rrule ? deRrule(item.rrule) : null;
-  const etiqueta =
-    vista === "hechas" && item.completed_at
-      ? horaLocal(item.completed_at)
-      : item.due_at && vista === "proximos"
-      ? describirCuando(item.due_at, item.has_time, ahora)
-      : item.has_time && item.due_at
-        ? horaLocal(item.due_at)
+  // Hoy y Hechas leen como una agenda: la hora a la izquierda. Próximos lleva el día a la derecha.
+  const hora =
+    vista === "hechas"
+      ? item.completed_at && horaLocal(item.completed_at)
+      : vista === "hoy" && item.due_at
+        ? atrasada
+          ? describirAtraso(item.due_at, ahora)
+          : item.has_time
+            ? horaLocal(item.due_at)
+            : null
         : null;
+  const cuando = vista === "proximos" && item.due_at ? describirCuando(item.due_at, item.has_time, ahora) : null;
+  const atajos = conCmd && seleccionada;
 
   return (
     <motion.li
@@ -515,6 +517,7 @@ function Fila(props: PropsFila) {
       transition={MUELLE}
     >
       {seleccionada && <motion.div layoutId="seleccion" className="resaltado" transition={MUELLE} />}
+      {vista !== "proximos" && <span className={atrasada ? "hora atrasada" : "hora"}>{hora}</span>}
       <motion.button
         className="circulo"
         aria-label={hecha ? "Deshacer" : "Marcar como hecho"}
@@ -546,13 +549,28 @@ function Fila(props: PropsFila) {
           </span>
         )}
       </span>
-      {esAtrasado(item, ahora) && <span className="etiqueta atrasada">Atrasada</span>}
-      {!item.completed_at && item.snoozed_until && new Date(item.snoozed_until) > ahora && (
-        <span className="etiqueta pospuesta" title="Pospuesto: vuelve a avisar a esta hora">
-          ↻ {horaLocal(item.snoozed_until)}
+      {atajos ? (
+        <span className="atajos-fila">
+          <kbd>{vista === "hechas" ? "␣ reabrir" : "␣"}</kbd>
+          {vista !== "hechas" && (
+            <>
+              <kbd>P</kbd>
+              <kbd>M</kbd>
+            </>
+          )}
+          <kbd>↩</kbd>
+          <kbd>⌫</kbd>
         </span>
+      ) : (
+        <>
+          {!item.completed_at && item.snoozed_until && new Date(item.snoozed_until) > ahora && (
+            <span className="pospuesta" title="Pospuesto: vuelve a avisar a esta hora">
+              ↻ {horaLocal(item.snoozed_until)}
+            </span>
+          )}
+          {cuando && <span className="cuando">{cuando}</span>}
+        </>
       )}
-      {etiqueta && <span className="etiqueta">{etiqueta}</span>}
       <button className="borrar" aria-label="Borrar" onClick={alBorrar} tabIndex={-1}>
         <svg viewBox="0 0 16 16" aria-hidden>
           <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
@@ -560,4 +578,50 @@ function Fila(props: PropsFila) {
       </button>
     </motion.li>
   );
+}
+
+/** El marcador "ahora" de Hoy: separa lo que ya pasó de lo que viene y baja con el día. */
+function Ahora({ ahora, ref }: { ahora: Date; ref?: Ref<HTMLLIElement> }) {
+  return (
+    <motion.li
+      ref={ref}
+      className="ahora"
+      layout="position"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={MUELLE}
+      aria-label={`Ahora, ${horaLocal(ahora.toISOString())}`}
+    >
+      <span className="hora">{horaLocal(ahora.toISOString())}</span>
+      <span className="ahora-punto">
+        <i />
+        <motion.i
+          className="ahora-brillo"
+          animate={{ scale: [1, 1.9, 1], opacity: [0.45, 0, 0.45] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        />
+      </span>
+      <span className="ahora-raya" />
+    </motion.li>
+  );
+}
+
+/** true mientras ⌘ está pulsado. Se suelta también al perder el foco (si no, se quedaba "pegado"). */
+function useConCmd(): boolean {
+  const [pulsado, setPulsado] = useState(false);
+  useEffect(() => {
+    const alBajar = (e: KeyboardEvent) => setPulsado(e.metaKey);
+    const alSubir = (e: KeyboardEvent) => setPulsado(e.metaKey);
+    const soltar = () => setPulsado(false);
+    window.addEventListener("keydown", alBajar);
+    window.addEventListener("keyup", alSubir);
+    window.addEventListener("blur", soltar);
+    return () => {
+      window.removeEventListener("keydown", alBajar);
+      window.removeEventListener("keyup", alSubir);
+      window.removeEventListener("blur", soltar);
+    };
+  }, []);
+  return pulsado;
 }

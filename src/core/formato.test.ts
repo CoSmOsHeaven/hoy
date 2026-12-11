@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describirCuando, describirDia, describirDiaPasado } from "./formato";
+import { describirAtraso, describirCuando, describirDia, describirDiaPasado } from "./formato";
 
 // TZ=Europe/Madrid. Jueves 10 dic 2026, 12:00.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -32,5 +32,13 @@ describe("describirDiaPasado", () => {
     expect(describirDiaPasado(new Date("2026-12-10T08:00:00+01:00"), ahora)).toBe("Hoy");
     expect(describirDiaPasado(new Date("2026-12-09T23:30:00+01:00"), ahora)).toBe("Ayer");
     expect(describirDiaPasado(new Date("2026-12-07T10:00:00+01:00"), ahora)).toBe("Lunes, 7 dic");
+  });
+});
+
+describe("describirAtraso", () => {
+  it("ayer, el día de la semana corto y luego la fecha", () => {
+    expect(describirAtraso("2026-12-09T17:00:00.000Z", ahora)).toBe("ayer");
+    expect(describirAtraso("2026-12-07T09:00:00.000Z", ahora)).toBe("lun");
+    expect(describirAtraso("2026-11-28T09:00:00.000Z", ahora)).toBe("28 nov");
   });
 });
