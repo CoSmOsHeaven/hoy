@@ -1,4 +1,4 @@
-//! El vuelo: al guardar, la captura se vuelve un punto de luz que sube hasta el icono de la barra.
+//! El vuelo: al guardar, el anillo de la captura se vuelve un punto de luz que sube hasta el icono de la barra.
 //!
 //! Se pinta en una ventana transparente que ocupa la pantalla. No recibe clics ni foco, así
 //! que nunca molesta a la app en la que estés: la captura se cierra al instante y la luz
@@ -47,19 +47,12 @@ struct Punto {
     y: f64,
 }
 
-/// Centro y tamaño de la captura.
-#[derive(Clone, Serialize)]
-struct Salida {
-    x: f64,
-    y: f64,
-    ancho: f64,
-    alto: f64,
-}
-
 #[derive(Clone, Serialize)]
 struct DatosDelVuelo {
-    desde: Salida,
+    desde: Punto,
     hasta: Punto,
+    /// Color de la luz ("importante", "tiempo" o "neutro"): lo decide la captura.
+    tono: String,
 }
 
 /// Ajustes de la ventana que no están en tauri.conf.json. Se llama una vez, al arrancar.
@@ -97,11 +90,11 @@ fn destino(icono: Punto, pantalla_icono: Zona, pantalla: Zona) -> Punto {
 fn calcular<R: Runtime>(
     app: &AppHandle<R>,
     captura: &WebviewWindow<R>,
-) -> Option<(Zona, DatosDelVuelo)> {
+    anillo: Punto,
+) -> Option<(Zona, Punto, Punto)> {
     let pantalla = Zona::de_monitor(&captura.current_monitor().ok()??);
     let escala = captura.scale_factor().ok()?;
     let pos = captura.outer_position().ok()?.to_logical::<f64>(escala);
-    let tam = captura.outer_size().ok()?.to_logical::<f64>(escala);
 
     let rect = bandeja::rect_del_icono(app)?;
     let (rpos, rtam) = (
@@ -119,25 +112,24 @@ fn calcular<R: Runtime>(
             .then(|| destino(icono, zona, pantalla))
     })?;
 
-    let desde = Salida {
-        x: pos.x - pantalla.x + tam.width / 2.0,
-        y: pos.y - pantalla.y + tam.height / 2.0,
-        ancho: tam.width,
-        alto: tam.height,
+    let desde = Punto {
+        x: pos.x - pantalla.x + anillo.x,
+        y: pos.y - pantalla.y + anillo.y,
     };
-    Some((pantalla, DatosDelVuelo { desde, hasta }))
+    Some((pantalla, desde, hasta))
 }
 
-/// Lanza la luz desde la captura (que aún está abierta) hasta el icono.
+/// Lanza la luz desde el anillo de la captura (que aún está abierta) hasta el icono.
+/// `x` e `y`: centro del anillo dentro de la ventana de captura, en puntos.
 #[tauri::command]
-pub fn volar_al_icono<R: Runtime>(app: AppHandle<R>) {
+pub fn volar_al_icono<R: Runtime>(app: AppHandle<R>, x: f64, y: f64, tono: String) {
     let (Some(captura), Some(ventana)) = (
         app.get_webview_window(VENTANA_CAPTURA),
         app.get_webview_window(VENTANA_VUELO),
     ) else {
         return;
     };
-    let Some((pantalla, datos)) = calcular(&app, &captura) else {
+    let Some((pantalla, desde, hasta)) = calcular(&app, &captura, Punto { x, y }) else {
         eprintln!("[vuelo] no se sabe dónde está el icono: sin animación");
         return;
     };
@@ -146,7 +138,11 @@ pub fn volar_al_icono<R: Runtime>(app: AppHandle<R>) {
     // No vale show(): da el foco a la ventana y se lo quitaría a la captura o a tu app.
     #[cfg(target_os = "macos")]
     ventanas::con_ns_window(&ventana, |w| w.orderFrontRegardless());
-    let _ = app.emit_to(VENTANA_VUELO, EVENTO_VUELO, datos);
+    let _ = app.emit_to(
+        VENTANA_VUELO,
+        EVENTO_VUELO,
+        DatosDelVuelo { desde, hasta, tono },
+    );
 }
 
 /// La última luz ha llegado: se esconde la ventana.

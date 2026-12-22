@@ -38,7 +38,7 @@ export default function CampoIluminado({ value, tramos, refInput, ...resto }: Pr
     trozos.push(value.slice(desde, inicio));
     // La clave es el tipo y no el texto: al seguir escribiendo la hora, no se vuelve a encender.
     trozos.push(
-      <mark key={`${tipo}-${tramos.slice(0, i).filter((t) => t.tipo === tipo).length}`} className="entendido">
+      <mark key={`${tipo}-${tramos.slice(0, i).filter((t) => t.tipo === tipo).length}`} className={tipo === "importante" ? "entendido importante" : "entendido"}>
         {value.slice(inicio, fin)}
       </mark>,
     );

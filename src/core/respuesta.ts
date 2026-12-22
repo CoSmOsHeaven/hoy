@@ -1,0 +1,51 @@
+// La respuesta de la captura: lo que Halo ha entendido y no se ve en lo escrito.
+// "Lunes 28 dic, 09:00 · en 6 días · cada lunes".
+
+import { describirDia, diasEntre, horaLocal } from "./formato";
+import type { Interpretacion } from "./lenguaje";
+import { deRrule, describirRepeticion } from "./repeticion";
+
+/** A partir de aquí, "en 3 meses" dice más que "en 92 días". */
+const DIAS_EN_MESES = 60;
+
+function cuantoFalta(fecha: Date, has_time: boolean, ahora: Date): string {
+  const dias = diasEntre(ahora, fecha);
+  if (dias < 0) return "ya ha pasado";
+  if (dias === 0) {
+    if (!has_time) return "hoy";
+    const minutos = Math.round((fecha.getTime() - ahora.getTime()) / 60_000);
+    if (minutos < 0) return "ya ha pasado";
+    if (minutos === 0) return "ahora mismo";
+    if (minutos < 60) return `en ${minutos} min`;
+    const [h, m] = [Math.floor(minutos / 60), minutos % 60];
+    return m === 0 ? `en ${h} h` : `en ${h} h ${m} min`;
+  }
+  if (dias === 1) return "mañana";
+  if (dias < DIAS_EN_MESES) return `en ${dias} días`;
+  const meses = Math.round(dias / 30.44);
+  if (meses < 12) return `en ${meses} meses`;
+  const años = Math.round(meses / 12);
+  return años === 1 ? "en un año" : `en ${años} años`;
+}
+
+/** Las partes de la respuesta, en orden. La primera es la principal. */
+export function responder(entendido: Interpretacion, ahora: Date): string[] {
+  const partes: string[] = [];
+  if (entendido.due_at) {
+    const fecha = new Date(entendido.due_at);
+    const dia = describirDia(fecha).replace(",", "");
+    const año = fecha.getFullYear() === ahora.getFullYear() ? "" : ` ${fecha.getFullYear()}`;
+    partes.push(dia + año + (entendido.has_time ? `, ${horaLocal(entendido.due_at)}` : ""));
+    partes.push(cuantoFalta(fecha, entendido.has_time, ahora));
+  } else {
+    partes.push("Sin fecha", "te espera en Hoy");
+  }
+  const regla = entendido.rrule ? deRrule(entendido.rrule) : null;
+  if (regla) {
+    const repeticion = describirRepeticion(regla);
+    partes.push(repeticion.charAt(0).toLocaleLowerCase("es") + repeticion.slice(1));
+  }
+  // Lo importante ya lo dicen el "!" y el anillo; que además insista, no.
+  if (entendido.insistent) partes.push("insistirá");
+  return partes;
+}

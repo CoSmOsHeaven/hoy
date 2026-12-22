@@ -8,7 +8,8 @@
   --linea: rgba(0, 0, 0, 0.07);
   --relleno: rgba(0, 0, 0, 0.05);
   --relleno-fuerte: rgba(0, 0, 0, 0.08);
-  --acento: #f2690d;
+  --acento: #f2690d; /* lo importante */
+  --tiempo: #2468d8; /* fechas y repeticiones */
   --acento-suave: rgba(242, 105, 13, 0.14);
   --rojo: #e0315f;
   --hecho: #2f9e5b;
@@ -35,6 +36,7 @@
     --relleno: rgba(255, 255, 255, 0.07);
     --relleno-fuerte: rgba(255, 255, 255, 0.12);
     --acento: #ff8a3d;
+    --tiempo: #7db2ff;
     --acento-suave: rgba(255, 138, 61, 0.18);
     --rojo: #ff6b8b;
     --hecho: #4cc27b;
@@ -635,9 +637,13 @@ kbd {
 
 .entendido {
   background: none;
-  color: var(--acento);
-  text-shadow: 0 0 14px var(--acento-suave);
+  --luz: var(--tiempo);
+  color: var(--luz);
   animation: encenderse 0.45s ease-out;
+}
+
+.entendido.importante {
+  --luz: var(--acento);
 }
 
 @keyframes encenderse {
@@ -646,7 +652,7 @@ kbd {
     text-shadow: none;
   }
   45% {
-    text-shadow: 0 0 16px var(--acento);
+    text-shadow: 0 0 16px var(--luz);
   }
 }
 
@@ -690,38 +696,71 @@ kbd {
 .previsualizacion {
   display: flex;
   align-items: center;
-  gap: 6px;
   /* Reserva su línea aunque esté vacía, para que el campo no salte al escribir. */
   min-height: 22px;
+  /* Alineada con el texto del campo: anillo + hueco. */
+  padding-left: 40px;
   font-size: 13px;
   color: var(--suave);
   white-space: nowrap;
   overflow: hidden;
 }
 
-.previsualizacion-titulo {
-  min-width: 0;
-  margin-right: 2px;
+/* Si no cabe todo, solo se recorta la repetición (la tercera parte). */
+.respuesta {
+  flex: none;
+}
+
+.respuesta:nth-child(3) {
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.respuesta.principal {
+  font-weight: 500;
   color: var(--texto);
 }
 
-.chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--relleno-fuerte);
-  font-size: 12px;
-  font-weight: 500;
+.respuesta + .respuesta::before {
+  content: "·";
+  margin: 0 6px;
+  color: var(--tenue);
 }
 
-.chip.acento {
-  background: var(--acento-suave);
+/* El anillo de Halo, junto al campo. */
+.anillo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+  fill: none;
+  stroke-width: 2.4;
+  color: var(--suave);
+  transition: color 0.25s, filter 0.25s;
+}
+
+.anillo.tiempo {
+  color: var(--tiempo);
+}
+
+.anillo.importante {
   color: var(--acento);
+  filter: drop-shadow(0 0 5px var(--acento));
+}
+
+.anillo-base {
+  stroke: var(--tenue);
+  opacity: 0.6;
+}
+
+.anillo-arco {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.anillo-punto {
+  fill: currentColor;
 }
 
 /* ───────── Opciones ───────── */
@@ -979,10 +1018,29 @@ kbd {
 
 /* ───────── Vuelo (ventana transparente a pantalla completa) ───────── */
 
-.vuelo-cristal {
+.vuelo {
+  --cabeza: #fff;
+  --luz: #c9cfdc;
+}
+
+.vuelo.tiempo {
+  --cabeza: #eef5ff;
+  --luz: #5b9bff;
+}
+
+.vuelo.importante {
+  --cabeza: #fff3df;
+  --luz: #ff9c4a;
+}
+
+.vuelo-anillo {
   position: fixed;
-  border-radius: 16px;
-  background: radial-gradient(closest-side, #ffd9a8, rgba(255, 138, 61, 0.55));
+  width: 24.4px;
+  height: 24.4px;
+  margin: -12.2px 0 0 -12.2px;
+  border: 2.4px solid var(--luz);
+  border-radius: 50%;
+  box-shadow: 0 0 12px 1px var(--luz);
 }
 
 .vuelo-luz {
@@ -992,14 +1050,14 @@ kbd {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #ffb066;
+  background: var(--luz);
 }
 
 .vuelo-luz.cabeza {
-  background: #fff3df;
+  background: var(--cabeza);
   box-shadow:
-    0 0 10px 3px #ff9c4a,
-    0 0 30px 10px rgba(255, 138, 61, 0.5);
+    0 0 10px 3px var(--luz),
+    0 0 30px 10px color-mix(in srgb, var(--luz) 50%, transparent);
 }
 
 .vuelo-onda {
@@ -1007,7 +1065,7 @@ kbd {
   width: 28px;
   height: 28px;
   margin: -14px 0 0 -14px;
-  border: 2px solid #ff9c4a;
+  border: 2px solid var(--luz);
   border-radius: 50%;
 }
 
@@ -1226,6 +1284,7 @@ textarea.detalle-notas::placeholder {
 /* Pista de la captura ("Tab notas"), a la derecha y sin llamar la atención. */
 .captura-pista {
   margin-left: auto;
+  padding-left: 14px;
   flex: none;
   font-size: 11.5px;
   color: var(--medio);

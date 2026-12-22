@@ -8,7 +8,7 @@ const formatoFechaConAño = new Intl.DateTimeFormat("es-ES", { day: "numeric", m
 const mayuscula = (s: string) => s.charAt(0).toLocaleUpperCase("es") + s.slice(1);
 
 /** Días naturales (locales) de `desde` a `hasta`. */
-function diasEntre(desde: Date, hasta: Date): number {
+export function diasEntre(desde: Date, hasta: Date): number {
   const a = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate());
   const b = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate());
   return Math.round((b.getTime() - a.getTime()) / 86_400_000);

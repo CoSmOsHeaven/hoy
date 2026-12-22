@@ -1,13 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "motion/react-sync";
-import { describirCuando } from "../core/formato";
 import { interpretar } from "../core/lenguaje";
 import { OPCIONES_POR_DEFECTO, type Opciones } from "../core/opciones";
 import { limpiarNotas } from "../core/notas";
+import { responder } from "../core/respuesta";
 import { repo } from "../data/repo";
-import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj, IconoRepetir } from "./iconos";
-import { deRrule, describirRepeticion } from "../core/repeticion";
+import Anillo, { type Tono } from "./Anillo";
 import CampoIluminado from "./CampoIluminado";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
@@ -15,6 +14,7 @@ const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
 
 export default function Captura() {
   const input = useRef<HTMLInputElement>(null);
+  const anillo = useRef<SVGSVGElement>(null);
   const campoNotas = useRef<HTMLTextAreaElement>(null);
   const [texto, setTexto] = useState("");
   /** Tab abre un campo de notas debajo (la ventana crece). */
@@ -46,13 +46,17 @@ export default function Captura() {
   async function guardar(seguir: boolean) {
     if (!entendido) return;
     const { title, due_at, has_time, important, insistent, rrule } = entendido;
+    const salida = anillo.current?.getBoundingClientRect();
     try {
       await repo.items.crear({ title, due_at, has_time, important, insistent, rrule, notes: limpiarNotas(notas) });
       setTexto("");
       setNotas("");
       setError(null);
-      // La luz sale antes de cerrar, pero no se espera a que llegue (y si falla, no pasa nada).
-      await invoke("volar_al_icono").catch(() => {});
+      // El anillo sale volando antes de cerrar, sin esperar a que llegue (y si falla, no pasa nada).
+      if (salida) {
+        const centro = { x: salida.left + salida.width / 2, y: salida.top + salida.height / 2 };
+        await invoke("volar_al_icono", { ...centro, tono }).catch(() => {});
+      }
       if (seguir) setGuardadas((n) => n + 1);
       else await invoke("cerrar_captura");
     } catch (e) {
@@ -60,27 +64,8 @@ export default function Captura() {
     }
   }
 
-  // Etiquetas de lo entendido. La clave es su texto: si cambia, la etiqueta vuelve a entrar.
-  const etiquetas: { clave: string; icono: ReactNode; texto: string; clase?: string }[] = [];
-  if (entendido) {
-    if (entendido.due_at) {
-      const cuando = describirCuando(entendido.due_at, entendido.has_time, new Date());
-      const icono = entendido.has_time ? <IconoReloj /> : <IconoCalendario />;
-      etiquetas.push({ clave: "cuando-" + cuando, icono, texto: cuando });
-    } else {
-      etiquetas.push({ clave: "sin-fecha", icono: <IconoBandeja />, texto: "Sin fecha" });
-    }
-    const regla = entendido.rrule ? deRrule(entendido.rrule) : null;
-    if (regla) {
-      const texto = describirRepeticion(regla);
-      etiquetas.push({ clave: "repite-" + texto, icono: <IconoRepetir />, texto });
-    }
-    if (entendido.insistent) {
-      etiquetas.push({ clave: "insistente", icono: <IconoInsistente />, texto: "Insistente", clase: "acento" });
-    } else if (entendido.important) {
-      etiquetas.push({ clave: "importante", icono: <IconoImportante />, texto: "Importante", clase: "acento" });
-    }
-  }
+  const respuesta = entendido ? responder(entendido, new Date()) : [];
+  const tono: Tono = entendido?.important ? "importante" : entendido?.due_at ? "tiempo" : "neutro";
 
   function abrirNotas(abrir: boolean) {
     setConNotas(abrir);
@@ -98,6 +83,7 @@ export default function Captura() {
       animate={apertura}
     >
       <div className="captura-fila">
+        <Anillo ref={anillo} tono={tono} cerrado={!!entendido?.due_at} />
         <CampoIluminado
           refInput={input}
           value={texto}
@@ -136,35 +122,18 @@ export default function Captura() {
       </div>
 
       <div className="previsualizacion">
-        <AnimatePresence initial={false}>
-          {entendido && (
-            <motion.span
-              key="titulo"
-              className="previsualizacion-titulo"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {entendido.title}
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <AnimatePresence mode="popLayout" initial={false}>
-          {etiquetas.map((e) => (
-            <motion.span
-              key={e.clave}
-              layout
-              className={e.clase ? `chip ${e.clase}` : "chip"}
-              initial={{ opacity: 0, scale: 0.7, y: 4 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.12 } }}
-              transition={REBOTE}
-            >
-              {e.icono}
-              {e.texto}
-            </motion.span>
-          ))}
-        </AnimatePresence>
+        {/* La clave es el texto: solo se funde la parte que cambia, no la línea entera. */}
+        {respuesta.map((parte, i) => (
+          <motion.span
+            key={parte}
+            className={i === 0 ? "respuesta principal" : "respuesta"}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18 }}
+          >
+            {parte}
+          </motion.span>
+        ))}
         {/* Pista: las notas no se ven hasta pulsar Tab. */}
         <AnimatePresence>
           {entendido && !conNotas && (

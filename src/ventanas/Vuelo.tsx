@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { motion, useReducedMotion } from "motion/react-sync";
+import type { Tono } from "./Anillo";
 
 /** Lo que manda src-tauri/src/vuelo.rs, en puntos dentro de esta ventana (que ocupa la pantalla). */
 interface DatosDelVuelo {
-  desde: { x: number; y: number; ancho: number; alto: number };
+  /** Centro del anillo de la captura. */
+  desde: { x: number; y: number };
   hasta: { x: number; y: number };
+  tono: Tono;
 }
 
 type Punto = [number, number];
 
-/** Segundos que tarda la captura en encogerse, y la luz en llegar al icono. */
+/** Segundos que tarda el anillo en recogerse, y la luz en llegar al icono. */
 const ENCOGER = 0.2;
 const VOLAR = 0.55;
 const MS_ONDA = 450;
@@ -84,18 +87,14 @@ function Luz({ datos, alTerminar }: { datos: DatosDelVuelo; alTerminar: () => vo
 
   if (sinMovimiento) return null;
   return (
-    <>
-      <motion.div
-        className="vuelo-cristal"
-        style={{
-          left: desde.x - desde.ancho / 2,
-          top: desde.y - desde.alto / 2,
-          width: desde.ancho,
-          height: desde.alto,
-        }}
-        initial={{ opacity: 0.5, scaleX: 1, scaleY: 1 }}
-        animate={{ opacity: [0.5, 0.9, 0], scaleX: [1, 0.12, 0.01], scaleY: [1, 0.3, 0.06] }}
-        transition={{ duration: ENCOGER + 0.04, ease: "easeIn" }}
+    <div className={`vuelo ${datos.tono}`}>
+      {/* El anillo de la captura, en su sitio exacto: se recoge en un punto de luz. */}
+      <motion.i
+        className="vuelo-anillo"
+        style={{ left: desde.x, top: desde.y }}
+        initial={{ scale: 1, opacity: 1 }}
+        animate={{ scale: [1, 1.25, 0.2], opacity: [1, 1, 0] }}
+        transition={{ duration: ENCOGER + 0.04, ease: "easeInOut" }}
       />
       {/* La cabeza (0) y su estela: el mismo recorrido, cada una un poco más tarde y más pequeña. */}
       {Array.from({ length: ESTELA }, (_, i) => (
@@ -120,6 +119,6 @@ function Luz({ datos, alTerminar }: { datos: DatosDelVuelo; alTerminar: () => vo
           transition={{ duration: MS_ONDA / 1000, ease: "easeOut" }}
         />
       )}
-    </>
+    </div>
   );
 }
