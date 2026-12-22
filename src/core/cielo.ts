@@ -3,12 +3,13 @@
 
 type Rgb = [number, number, number];
 
+/** Degradado del cielo, de arriba abajo. */
+export type Degradado = [Rgb, Rgb];
+
 export interface Cielo {
-  /** Degradado, de arriba abajo. */
-  arriba: string;
-  abajo: string;
-  /** El cielo es oscuro: el texto de encima va en claro. No depende del tema de la app. */
-  oscuro: boolean;
+  /** Un cielo por tema: pastel en claro y profundo en oscuro. El texto de encima es el del tema. */
+  claro: Degradado;
+  oscuro: Degradado;
   /** Cuánto se ven las estrellas, de 0 a 1. */
   estrellas: number;
   /** El sol de día o la luna de noche: `x` recorre su arco de 0 a 1 y `altura` va de 0 (horizonte) a 1. */
@@ -56,65 +57,55 @@ export function trazoDeLuna(fase: number, r: number): string {
   return `M0 ${-r}A${r} ${r} 0 0 ${lado} 0 ${r}A${rx} ${r} 0 0 ${sombra} 0 ${-r}Z`;
 }
 
-const NOCHE: [Rgb, Rgb] = [[13, 19, 46], [34, 44, 88]];
-const DIA: [Rgb, Rgb] = [[126, 186, 236], [196, 226, 246]];
-
-/** Colores clave a lo largo del día, según el amanecer y el ocaso. */
-function colores(fecha: Date): [number, [Rgb, Rgb]][] {
-  const { amanecer, ocaso } = horasDeSol(fecha);
-  return [
-    [0, NOCHE],
-    [amanecer - 80, NOCHE],
-    [amanecer - 20, [[44, 44, 96], [128, 72, 112]]],
-    [amanecer + 20, [[176, 172, 214], [255, 190, 150]]],
-    [amanecer + 110, DIA],
-    [ocaso - 110, DIA],
-    [ocaso - 20, [[222, 174, 170], [255, 184, 112]]],
-    [ocaso + 20, [[62, 48, 108], [148, 66, 92]]],
-    [ocaso + 80, NOCHE],
-    [MINUTOS_DEL_DIA, NOCHE],
-  ];
-}
+/** Momentos del día con color propio, en los dos temas. */
+const PALETA = {
+  noche: { claro: [[178, 188, 234], [216, 218, 244]], oscuro: [[16, 22, 56], [34, 40, 84]] },
+  alba: { claro: [[196, 192, 234], [251, 212, 208]], oscuro: [[44, 42, 98], [112, 66, 104]] },
+  amanecer: { claro: [[188, 210, 244], [255, 220, 190]], oscuro: [[52, 70, 124], [138, 88, 84]] },
+  dia: { claro: [[150, 204, 246], [214, 236, 252]], oscuro: [[30, 84, 140], [44, 100, 146]] },
+  atardecer: { claro: [[196, 206, 242], [255, 212, 168]], oscuro: [[62, 64, 118], [146, 86, 58]] },
+  anochecer: { claro: [[190, 180, 230], [249, 200, 200]], oscuro: [[48, 38, 98], [124, 56, 88]] },
+} satisfies Record<string, { claro: Degradado; oscuro: Degradado }>;
 
 const mezclar = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as Rgb;
 
-/** Luminancia relativa (WCAG), para elegir el color del texto. */
-export function luminancia(color: Rgb): number {
-  const [r, g, b] = color.map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** Por debajo de esta luminancia contrasta más el texto claro que el oscuro. */
-const LUMINANCIA_LIMITE = 0.2;
-
-/** Los dos colores del degradado a una hora. */
-export function degradado(fecha: Date): [Rgb, Rgb] {
-  const minuto = minutoDe(fecha);
-  const puntos = colores(fecha);
-  const i = Math.max(1, puntos.findIndex(([m]) => m > minuto));
-  const [m0, [arriba0, abajo0]] = puntos[i - 1];
-  const [m1, [arriba1, abajo1]] = puntos[i];
-  const t = (minuto - m0) / (m1 - m0);
-  return [mezclar(arriba0, arriba1, t), mezclar(abajo0, abajo1, t)];
-}
+/** Minutos de luz que quedan antes de amanecer y después del ocaso. */
+const CREPUSCULO = 80;
 
 export function cieloDe(fecha: Date): Cielo {
-  const [arriba, abajo] = degradado(fecha);
   const { amanecer, ocaso } = horasDeSol(fecha);
   const minuto = minutoDe(fecha);
+
+  const momentos: [number, keyof typeof PALETA][] = [
+    [0, "noche"],
+    [amanecer - CREPUSCULO, "noche"],
+    [amanecer - 20, "alba"],
+    [amanecer + 20, "amanecer"],
+    [amanecer + 110, "dia"],
+    [ocaso - 110, "dia"],
+    [ocaso - 20, "atardecer"],
+    [ocaso + 20, "anochecer"],
+    [ocaso + CREPUSCULO, "noche"],
+    [MINUTOS_DEL_DIA, "noche"],
+  ];
+  const i = momentos.findIndex(([m]) => m > minuto);
+  const [m0, antes] = momentos[i - 1];
+  const [m1, despues] = momentos[i];
+  const t = (minuto - m0) / (m1 - m0);
+  const colores = (tema: "claro" | "oscuro"): Degradado => {
+    const [a, b]: Degradado[] = [PALETA[antes][tema], PALETA[despues][tema]];
+    return [mezclar(a[0], b[0], t), mezclar(a[1], b[1], t)];
+  };
+
   const deDia = minuto >= amanecer && minuto < ocaso;
   const x = deDia
     ? (minuto - amanecer) / (ocaso - amanecer)
     : ((minuto - ocaso + MINUTOS_DEL_DIA) % MINUTOS_DEL_DIA) / (MINUTOS_DEL_DIA - ocaso + amanecer);
-  const luz = (luminancia(arriba) + luminancia(abajo)) / 2;
+  const sinSol = deDia ? 0 : minuto < amanecer ? amanecer - minuto : minuto - ocaso;
   return {
-    arriba: `rgb(${arriba.join(", ")})`,
-    abajo: `rgb(${abajo.join(", ")})`,
-    oscuro: luz < LUMINANCIA_LIMITE,
-    estrellas: Math.min(1, Math.max(0, 1 - (luz - 0.02) / 0.08)),
+    claro: colores("claro"),
+    oscuro: colores("oscuro"),
+    estrellas: Math.min(1, sinSol / CREPUSCULO),
     astro: { tipo: deDia ? "sol" : "luna", x, altura: Math.sin(Math.PI * x) },
     fase: faseLunar(fecha),
   };

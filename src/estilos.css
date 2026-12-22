@@ -90,43 +90,36 @@ kbd {
 
 .panel {
   position: relative;
+  isolation: isolate; /* el cielo (z-index: -1) queda dentro */
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
 .cabecera {
-  position: relative;
-  isolation: isolate; /* el cielo (z-index: -1) queda dentro */
-  padding: 16px 20px 24px;
-}
-
-/* Sobre el cielo, el color del texto depende de su luz y no del tema. */
-.cabecera.cielo-claro {
-  --texto: #14161f;
-  --suave: rgba(20, 22, 31, 0.82);
-  --tenue: rgba(20, 22, 31, 0.72);
-  --relleno-fuerte: rgba(255, 255, 255, 0.4);
-  color: var(--texto);
-}
-
-.cabecera.cielo-oscuro {
-  --texto: #fff;
-  --suave: rgba(255, 255, 255, 0.88);
-  --tenue: rgba(255, 255, 255, 0.76);
-  --relleno-fuerte: rgba(255, 255, 255, 0.2);
-  color: var(--texto);
+  /* Sobre el cielo, los grises del tema se quedan cortos. */
+  --suave: color-mix(in srgb, var(--texto) 72%, transparent);
+  --tenue: color-mix(in srgb, var(--texto) 58%, transparent);
+  padding: 16px 20px 10px;
 }
 
 .cielo {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 230px;
   z-index: -1;
   overflow: hidden;
-  opacity: 0.94;
-  /* Se funde con el cristal por debajo de las pestañas. */
-  -webkit-mask-image: linear-gradient(#000 74%, transparent);
-  mask-image: linear-gradient(#000 74%, transparent);
+  background: var(--cielo-claro);
+  opacity: 0.85;
+  /* Se disuelve poco a poco: sin un borde que se vea. */
+  -webkit-mask-image: linear-gradient(#000, rgba(0, 0, 0, 0.82) 25%, rgba(0, 0, 0, 0.42) 52%, rgba(0, 0, 0, 0.12) 78%, transparent);
+  mask-image: linear-gradient(#000, rgba(0, 0, 0, 0.82) 25%, rgba(0, 0, 0, 0.42) 52%, rgba(0, 0, 0, 0.12) 78%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .cielo {
+    background: var(--cielo-oscuro);
+  }
 }
 
 .cielo-estrellas {
@@ -134,7 +127,7 @@ kbd {
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: #fff;
+  fill: light-dark(#6470b8, #fff);
 }
 
 .cielo-estrellas circle {
@@ -179,11 +172,11 @@ kbd {
 }
 
 .luna-sombra {
-  fill: rgba(255, 255, 255, 0.13);
+  fill: light-dark(rgba(92, 104, 176, 0.3), rgba(255, 255, 255, 0.13));
 }
 
 .luna-luz {
-  fill: #f3f1e4;
+  fill: light-dark(#fffdf4, #f3f1e4);
 }
 
 .fecha {

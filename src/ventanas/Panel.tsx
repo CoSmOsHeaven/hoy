@@ -322,8 +322,8 @@ export default function Panel() {
         if ((e.target as HTMLElement).closest("button")) e.preventDefault();
       }}
     >
-      <header className={cielo.oscuro ? "cabecera cielo-oscuro" : "cabecera cielo-claro"}>
-        <Cielo cielo={cielo} />
+      <Cielo cielo={cielo} />
+      <header className="cabecera">
         <p className="fecha">{describirDia(ahora)}</p>
         {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
         <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>

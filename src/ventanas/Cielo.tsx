@@ -1,5 +1,5 @@
-import { memo } from "react";
-import { trazoDeLuna, type Cielo as DatosDelCielo } from "../core/cielo";
+import { memo, type CSSProperties } from "react";
+import { trazoDeLuna, type Cielo as DatosDelCielo, type Degradado } from "../core/cielo";
 
 /** Estrellas fijas (x en %, y en px, radio en px): siempre las mismas, como un cielo de verdad. */
 const ESTRELLAS = [
@@ -11,14 +11,22 @@ const RADIO_LUNA = 7;
 
 /** El arco del astro queda en la esquina derecha, por encima de las pestañas: no pasa por detrás del texto. */
 const posicionDelAstro = ({ x, altura }: DatosDelCielo["astro"]) => ({
-  left: `${50 + x * 42}%`,
+  left: `${72 + x * 21}%`,
   top: 30 - altura * 12,
 });
 
-/** El cielo de ahora mismo, detrás de la cabecera del panel. Es decorativo. */
+const fondo = ([arriba, abajo]: Degradado) =>
+  `linear-gradient(rgb(${arriba.join(" ")}), rgb(${abajo.join(" ")}) 55%)`;
+
+/** La luz de ahora mismo: cae desde arriba y se disuelve en el cristal del panel. Es decorativa. */
 export default memo(function Cielo({ cielo }: { cielo: DatosDelCielo }) {
   return (
-    <div className="cielo" aria-hidden style={{ background: `linear-gradient(${cielo.arriba}, ${cielo.abajo})` }}>
+    // Van los dos cielos y estilos.css elige el del tema.
+    <div
+      className="cielo"
+      aria-hidden
+      style={{ "--cielo-claro": fondo(cielo.claro), "--cielo-oscuro": fondo(cielo.oscuro) } as CSSProperties}
+    >
       {cielo.estrellas > 0 && (
         <svg className="cielo-estrellas" style={{ opacity: cielo.estrellas }}>
           {ESTRELLAS.map(([x, y, r], i) => (
