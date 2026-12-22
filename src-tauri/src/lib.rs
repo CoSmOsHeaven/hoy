@@ -8,6 +8,7 @@ mod icono;
 mod opciones;
 mod programador;
 mod ventanas;
+mod vuelo;
 
 use tauri::{Manager, WindowEvent};
 
@@ -33,7 +34,10 @@ pub fn run() {
             opciones::abrir_opciones,
             opciones::cerrar_opciones,
             ventanas::toque_haptico,
-            bandeja::cerrar_panel
+            bandeja::cerrar_panel,
+            bandeja::latir_icono,
+            vuelo::volar_al_icono,
+            vuelo::terminar_vuelo
         ])
         .setup(|app| {
             // Sin icono en el Dock ni menú de app: vivimos solo en la barra de menú.
@@ -53,9 +57,12 @@ pub fn run() {
 
             // Esquinas redondeadas de verdad (ver ventanas::redondear).
             #[cfg(target_os = "macos")]
-            for ventana in app.webview_windows().values() {
-                ventanas::redondear(ventana);
+            for (nombre, ventana) in app.webview_windows() {
+                if nombre != vuelo::VENTANA_VUELO {
+                    ventanas::redondear(&ventana);
+                }
             }
+            vuelo::preparar(app.handle());
             Ok(())
         })
         .on_window_event(|ventana, evento| {

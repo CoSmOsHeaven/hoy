@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, motion, type Variants } from "motion/react-sync";
+import { cieloDe } from "../core/cielo";
 import type { Item } from "../core/item";
 import { describirAtraso, describirCuando, describirDia, describirDiaPasado, horaLocal } from "../core/formato";
 import {
@@ -21,6 +22,8 @@ import Detalle from "./Detalle";
 import { repo } from "../data/repo";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
+import Cielo from "./Cielo";
+import Halos from "./Halo";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "proximos" | "hechas";
@@ -156,7 +159,11 @@ export default function Panel() {
   const seleccionado = lista[Math.min(seleccion, lista.length - 1)];
 
   useEffect(() => {
-    if (seleccionado) filas.current.get(seleccionado.id)?.scrollIntoView({ block: "nearest" });
+    const fila = seleccionado && filas.current.get(seleccionado.id);
+    if (!fila) return;
+    // La primera fila lleva arriba del todo: así se ven también los halos de Hechas.
+    if (seleccionado === lista[0]) fila.closest(".vista")?.scrollTo({ top: 0 });
+    else fila.scrollIntoView({ block: "nearest" });
   }, [seleccionado]);
 
   const irA = useCallback((destino: Vista) => {
@@ -292,6 +299,15 @@ export default function Panel() {
   }, [lista.length, seleccionado, vista, alternar, borrar, irA, detalleId]);
 
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
+  const cielo = useMemo(() => cieloDe(ahora), [ahora]);
+
+  /** Clic en un halo: selecciona lo último hecho ese día y lo deja a la vista. */
+  const irAlDia = (dia: string) => {
+    const indice = lista.findIndex((i) => diaDeCompletado(i) === dia);
+    if (indice < 0) return;
+    setSeleccion(indice);
+    if (indice > 0) filas.current.get(lista[indice].id)?.scrollIntoView({ block: "center" });
+  };
   const indiceAhora = vista === "hoy" ? indiceDeAhora(lista, ahora) : null;
 
   return (
@@ -306,7 +322,8 @@ export default function Panel() {
         if ((e.target as HTMLElement).closest("button")) e.preventDefault();
       }}
     >
-      <header className="cabecera">
+      <header className={cielo.oscuro ? "cabecera cielo-oscuro" : "cabecera cielo-claro"}>
+        <Cielo cielo={cielo} />
         <p className="fecha">{describirDia(ahora)}</p>
         {/* El subrayado crece (o se recoge) desde el lado hacia el que te mueves. */}
         <nav className={sentido > 0 ? "pestañas hacia-derecha" : "pestañas hacia-izquierda"}>
@@ -363,6 +380,9 @@ export default function Panel() {
               animate="quieta"
               exit="sale"
             >
+              {vista === "hechas" && lista.length > 0 && (
+                <Halos hechos={lista} ahora={ahora} alElegir={irAlDia} />
+              )}
               {lista.length === 0 ? (
                 <motion.div
                   className="vacio"

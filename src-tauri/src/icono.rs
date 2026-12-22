@@ -49,6 +49,11 @@ pub fn estado_del_dia(
 
 /// Dibuja el icono en RGBA (negro con transparencia), con suavizado por supermuestreo.
 pub fn dibujar(estado: EstadoDelDia) -> Vec<u8> {
+    dibujar_latiendo(estado, 0.0)
+}
+
+/// Igual, con el punto central hinchado: `latido` va de 0 (reposo) a 1.
+pub fn dibujar_latiendo(estado: EstadoDelDia, latido: f64) -> Vec<u8> {
     const SS: u32 = 4;
     let centro = LADO as f64 / 2.0;
     let mut rgba = vec![0u8; (LADO * LADO * 4) as usize];
@@ -60,7 +65,7 @@ pub fn dibujar(estado: EstadoDelDia) -> Vec<u8> {
                 for j in 0..SS {
                     let px = x as f64 + (i as f64 + 0.5) / SS as f64;
                     let py = y as f64 + (j as f64 + 0.5) / SS as f64;
-                    suma += opacidad(px - centro, py - centro, px, py, estado);
+                    suma += opacidad(px - centro, py - centro, px, py, estado, latido);
                 }
             }
             rgba[((y * LADO + x) * 4 + 3) as usize] =
@@ -71,13 +76,14 @@ pub fn dibujar(estado: EstadoDelDia) -> Vec<u8> {
 }
 
 /// Opacidad de un punto: (dx, dy) respecto al centro; (x, y) absolutos.
-fn opacidad(dx: f64, dy: f64, x: f64, y: f64, estado: EstadoDelDia) -> f64 {
+fn opacidad(dx: f64, dy: f64, x: f64, y: f64, estado: EstadoDelDia, latido: f64) -> f64 {
     const ARO: (f64, f64) = (13.5, 17.0);
     const PUNTO: f64 = 6.0;
+    const CRECE: f64 = 4.5; // sin llegar a tocar el aro
     const AVISO: (f64, f64, f64) = (39.0, 5.0, 4.5); // centro x, centro y, radio
 
     let r = dx.hypot(dy);
-    if r <= PUNTO {
+    if r <= PUNTO + CRECE * latido {
         return 1.0;
     }
     if estado.atrasadas && (x - AVISO.0).hypot(y - AVISO.1) <= AVISO.2 {

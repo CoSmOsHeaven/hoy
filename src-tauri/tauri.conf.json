@@ -76,6 +76,20 @@
           "state": "active",
           "radius": 16
         }
+      },
+      {
+        "label": "vuelo",
+        "title": "Halo",
+        "url": "index.html",
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "transparent": true,
+        "shadow": false
       }
     ],
     "security": {

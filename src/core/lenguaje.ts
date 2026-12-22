@@ -6,6 +6,13 @@ import { aIsoUtc } from "./fechas";
 import { OPCIONES_POR_DEFECTO, type Opciones } from "./opciones";
 import { aRrule, DIAS_ICAL, primeraOcurrencia, type DiaIcal, type Regla } from "./repeticion";
 
+/** Trozo de lo escrito que la app ha entendido: [inicio, fin) sobre el texto original. */
+export interface Tramo {
+  inicio: number;
+  fin: number;
+  tipo: "fecha" | "repeticion" | "importante";
+}
+
 export interface Interpretacion {
   title: string;
   /** ISO 8601 UTC. Sin hora: medianoche local de ese día. null = sin fecha (tarea). */
@@ -16,6 +23,8 @@ export interface Interpretacion {
   insistent: boolean;
   /** Repetición en RRULE ("cada lunes" → "FREQ=WEEKLY;BYDAY=MO"); due_at es la primera ocurrencia. */
   rrule: string | null;
+  /** Qué partes del texto se han entendido, en orden y sin solaparse (la captura las ilumina). */
+  tramos: Tramo[];
 }
 
 // chrono en español con una regla añadida: "pasado mañana" (por sí solo solo ve "mañana").
@@ -88,14 +97,21 @@ const REPETICIONES: [RegExp, (m: RegExpMatchArray) => ReglaParcial][] = [
   [patronDe(`cada\\s+semana|todas\\s+las\\s+semanas|semanalmente`), () => ({ freq: "WEEKLY", dias: null })],
 ];
 
+/** Cambia un trozo por espacios: así lo que queda conserva su posición en el texto original. */
+const borrarTramo = (texto: string, inicio: number, fin: number) =>
+  texto.slice(0, inicio) + " ".repeat(fin - inicio) + texto.slice(fin);
+
 /** Busca la frase de repetición y la quita del texto. */
-function extraerRepeticion(texto: string): { regla: ReglaParcial; resto: string } | null {
+function extraerRepeticion(
+  texto: string,
+): { regla: ReglaParcial; resto: string; inicio: number; fin: number } | null {
   for (const [patron, regla] of REPETICIONES) {
     const m = texto.match(patron);
     if (m && m.index !== undefined) {
       const dias = regla(m);
       if (dias.freq === "MONTHLY" && dias.diaDelMes !== null && (dias.diaDelMes < 1 || dias.diaDelMes > 31)) continue;
-      return { regla: dias, resto: texto.slice(0, m.index) + " " + texto.slice(m.index + m[0].length) };
+      const fin = m.index + m[0].length;
+      return { regla: dias, resto: borrarTramo(texto, m.index, fin), inicio: m.index, fin };
     }
   }
   return null;
@@ -114,6 +130,22 @@ const IMPORTANTE = /(?:^|\s)!+(?=\s|$)/;
 const INSISTENTE = /(?:^|\s)!!+(?=\s|$)/;
 const IMPORTANTES = new RegExp(IMPORTANTE.source, "g");
 
+/** Ordena los tramos, les quita los espacios de los bordes y recorta lo que se pise con el anterior. */
+function ordenarTramos(entrada: string, tramos: Tramo[]): Tramo[] {
+  const limpios: Tramo[] = [];
+  let desde = 0;
+  for (const { inicio, fin, tipo } of [...tramos].sort((a, b) => a.inicio - b.inicio)) {
+    let i = Math.max(inicio, desde);
+    let f = fin;
+    while (i < f && /\s/.test(entrada[i])) i++;
+    while (f > i && /\s/.test(entrada[f - 1])) f--;
+    if (i >= f) continue;
+    limpios.push({ inicio: i, fin: f, tipo });
+    desde = f;
+  }
+  return limpios;
+}
+
 function limpiarTitulo(texto: string): string {
   const limpio = texto
     .replace(/\s+/g, " ")
@@ -129,9 +161,17 @@ export function interpretar(
 ): Interpretacion {
   const important = IMPORTANTE.test(entrada);
   const insistent = INSISTENTE.test(entrada);
-  let texto = entrada.replace(IMPORTANTES, " ");
+  const tramos: Tramo[] = [...entrada.matchAll(IMPORTANTES)].map((m) => ({
+    inicio: m.index,
+    fin: m.index + m[0].length,
+    tipo: "importante",
+  }));
+  let texto = entrada.replace(IMPORTANTES, (m) => " ".repeat(m.length));
   const repeticion = extraerRepeticion(texto);
-  if (repeticion) texto = repeticion.resto;
+  if (repeticion) {
+    texto = repeticion.resto;
+    tramos.push({ inicio: repeticion.inicio, fin: repeticion.fin, tipo: "repeticion" });
+  }
 
   const resultado = es
     .parse(texto, ahora, { forwardDate: true })
@@ -141,10 +181,26 @@ export function interpretar(
     const regla = completar(repeticion.regla, ahora);
     const titulo = limpiarTitulo(texto) || limpiarTitulo(entrada.replace(IMPORTANTES, " "));
     const primera = primeraOcurrencia(regla, ahora, null);
-    return { title: titulo, due_at: aIsoUtc(primera), has_time: false, important, insistent, rrule: aRrule(regla) };
+    return {
+      title: titulo,
+      due_at: aIsoUtc(primera),
+      has_time: false,
+      important,
+      insistent,
+      rrule: aRrule(regla),
+      tramos: ordenarTramos(entrada, tramos),
+    };
   }
   if (!resultado) {
-    return { title: limpiarTitulo(texto) || entrada.trim(), due_at: null, has_time: false, important, insistent, rrule: null };
+    return {
+      title: limpiarTitulo(texto) || entrada.trim(),
+      due_at: null,
+      has_time: false,
+      important,
+      insistent,
+      rrule: null,
+      tramos: ordenarTramos(entrada, tramos),
+    };
   }
 
   let inicio = resultado.index;
@@ -181,6 +237,7 @@ export function interpretar(
   }
 
   if (!has_time) fecha.setHours(0, 0, 0, 0);
+  tramos.push({ inicio, fin, tipo: "fecha" });
   texto = texto.slice(0, inicio) + " " + texto.slice(fin);
 
   // Con repetición, de lo que entendió chrono solo valen la hora y, si lo dijo, el día
@@ -201,5 +258,6 @@ export function interpretar(
     important,
     insistent,
     rrule,
+    tramos: ordenarTramos(entrada, tramos),
   };
 }

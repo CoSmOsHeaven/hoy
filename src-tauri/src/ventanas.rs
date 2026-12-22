@@ -38,7 +38,7 @@ fn fundir_entrada(w: &objc2_app_kit::NSWindow) {
 /// Ejecuta `f` con el NSWindow de la ventana en el hilo principal (AppKit solo admite ese hilo).
 /// Las tareas van en orden por la misma cola que `show()`, así que el orden se respeta.
 #[cfg(target_os = "macos")]
-fn con_ns_window<R: Runtime>(
+pub fn con_ns_window<R: Runtime>(
     ventana: &WebviewWindow<R>,
     f: impl FnOnce(&objc2_app_kit::NSWindow) + Send + 'static,
 ) {
@@ -59,8 +59,11 @@ pub fn ocultar<R: Runtime>(app: &AppHandle<R>, ventana: &WebviewWindow<R>) {
     {
         let queda_alguna = app
             .webview_windows()
-            .values()
-            .any(|v| v.is_visible().unwrap_or(false));
+            .iter()
+            // El vuelo es solo un adorno: que se vea no debe retener el foco.
+            .any(|(nombre, v)| {
+                nombre != crate::vuelo::VENTANA_VUELO && v.is_visible().unwrap_or(false)
+            });
         if !queda_alguna {
             let _ = app.hide();
         }

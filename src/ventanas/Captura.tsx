@@ -8,6 +8,7 @@ import { limpiarNotas } from "../core/notas";
 import { repo } from "../data/repo";
 import { IconoBandeja, IconoCalendario, IconoImportante, IconoInsistente, IconoReloj, IconoRepetir } from "./iconos";
 import { deRrule, describirRepeticion } from "../core/repeticion";
+import CampoIluminado from "./CampoIluminado";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 const REBOTE = { type: "spring", stiffness: 700, damping: 28 } as const;
@@ -50,6 +51,8 @@ export default function Captura() {
       setTexto("");
       setNotas("");
       setError(null);
+      // La luz sale antes de cerrar, pero no se espera a que llegue (y si falla, no pasa nada).
+      await invoke("volar_al_icono").catch(() => {});
       if (seguir) setGuardadas((n) => n + 1);
       else await invoke("cerrar_captura");
     } catch (e) {
@@ -95,9 +98,10 @@ export default function Captura() {
       animate={apertura}
     >
       <div className="captura-fila">
-        <input
-          ref={input}
+        <CampoIluminado
+          refInput={input}
           value={texto}
+          tramos={entendido?.tramos ?? []}
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") invoke("cerrar_captura");

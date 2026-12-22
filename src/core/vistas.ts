@@ -70,10 +70,14 @@ export function itemsHechos(items: Item[], ahora: Date): Item[] {
     .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!));
 }
 
+/** Día local como AAAA-MM-DD. */
+export function claveDelDia(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Día local (AAAA-MM-DD) en que se completó: sirve para agrupar la vista Hechas. */
 export function diaDeCompletado(item: Item): string {
-  const d = new Date(item.completed_at!);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return claveDelDia(new Date(item.completed_at!));
 }
 
 /** Ya pasó su hora hoy (con hora, de hoy, sin completar): en Hoy se ve más apagado. */

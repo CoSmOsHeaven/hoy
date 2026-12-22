@@ -3,6 +3,7 @@ import { MotionConfig } from "motion/react-sync";
 import Captura from "./ventanas/Captura";
 import Opciones from "./ventanas/Opciones";
 import Panel from "./ventanas/Panel";
+import Vuelo from "./ventanas/Vuelo";
 import { useTema } from "./ventanas/useTema";
 import { useTinte } from "./ventanas/useTinte";
 
@@ -14,6 +15,11 @@ const vistas: Record<string, () => React.JSX.Element> = {
 };
 
 export default function App() {
+  // El vuelo ocupa toda la pantalla: ni tinte ni tema, solo la luz.
+  return getCurrentWindow().label === "vuelo" ? <Vuelo /> : <Ventana />;
+}
+
+function Ventana() {
   const Vista = vistas[getCurrentWindow().label];
   const tinte = useTinte();
   useTema();

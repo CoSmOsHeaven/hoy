@@ -38,6 +38,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
 | Completadas | Se tachan, desaparecen a los pocos segundos y quedan en un historial. |
 | Notas | Descripción en Markdown dentro de cada elemento. |
+| Luz del día | La cabecera del panel es un cielo que sigue la hora, la estación y la fase de la luna. Al guardar, una luz vuela de la captura al icono, que late. Lo entendido se ilumina mientras escribes. Cada día deja en Hechas su halo: un trazo por cosa hecha, a su hora. Con "reducir movimiento" no hay animaciones. |
 | Interfaz | Todo en el desplegable de la barra de menú: pestañas Hoy, Próximos y Hechas (historial), y un detalle para las notas. Manejo completo con teclado. Estética minimal con personalidad. |
 | Datos | SQLite local. Sin cuenta, sin red. |
 

@@ -116,6 +116,13 @@ pub fn abrir_panel(app: &AppHandle) {
     }
 }
 
+/// Dónde está el icono ahora mismo, en píxeles de su pantalla.
+pub fn rect_del_icono<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Rect> {
+    app.tray_by_id("principal")
+        .and_then(|icono| icono.rect().ok().flatten())
+        .or_else(|| *app.state::<RectIcono>().0.lock().unwrap())
+}
+
 /// Centra el panel bajo el icono de la barra, sin salirse de su pantalla.
 ///
 /// Se calcula en puntos (coordenadas lógicas), que en macOS son las mismas en todas las
@@ -189,4 +196,35 @@ pub fn actualizar_icono<R: Runtime>(app: &AppHandle<R>, estado: EstadoDelDia) {
     if tray.set_icon_templated(Some(imagen)).is_ok() {
         *actual = Some(estado);
     }
+}
+
+/// Fotogramas del latido y lo que dura cada uno (unos 400 ms en total).
+const FOTOGRAMAS_LATIDO: u32 = 12;
+const PAUSA_LATIDO: Duration = Duration::from_millis(33);
+
+/// El icono late una vez: ha llegado la luz de lo que se acaba de capturar.
+#[tauri::command]
+pub fn latir_icono<R: Runtime>(app: AppHandle<R>) {
+    // En su propio hilo: las pausas no pueden parar la interfaz.
+    std::thread::spawn(move || {
+        let Some(tray) = app.tray_by_id("principal") else {
+            return;
+        };
+        for n in 1..=FOTOGRAMAS_LATIDO {
+            // Sube deprisa y baja despacio; el último fotograma es el icono en reposo.
+            let t = f64::from(n) / f64::from(FOTOGRAMAS_LATIDO);
+            let latido = (std::f64::consts::PI * t.sqrt()).sin().max(0.0);
+            {
+                // El estado se relee cada vez, con el cerrojo puesto hasta pintarlo: si el
+                // programador lo cambia a la vez, nunca se queda el dibujo antiguo.
+                let icono_actual = app.state::<IconoActual>();
+                let actual = icono_actual.0.lock().unwrap();
+                let Some(estado) = *actual else { return };
+                let rgba = icono::dibujar_latiendo(estado, latido);
+                let imagen = Image::new_owned(rgba, icono::LADO, icono::LADO);
+                let _ = tray.set_icon_templated(Some(imagen));
+            }
+            std::thread::sleep(PAUSA_LATIDO);
+        }
+    });
 }

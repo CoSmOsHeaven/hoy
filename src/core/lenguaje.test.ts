@@ -147,3 +147,18 @@ describe("repetición", () => {
     expect(interpretar("cada lunes 9:00 reunión !", ahora)).toMatchObject({ rrule: "FREQ=WEEKLY;BYDAY=MO", important: true, title: "Reunión" });
   });
 });
+
+describe("tramos entendidos (lo que ilumina la captura)", () => {
+  it.each<[string, [string, string][]]>([
+    ["comprar pilas", []],
+    ["mañana 10:00 llamar a Pepe !", [["fecha", "mañana 10:00"], ["importante", "!"]]],
+    ["comprar pan a las 9 y media", [["fecha", "a las 9 y media"]]],
+    ["informe para el lunes", [["fecha", "para el lunes"]]],
+    ["cada lunes 9:00 reunión !!", [["repeticion", "cada lunes"], ["fecha", "9:00"], ["importante", "!!"]]],
+    ["! pagar el alquiler el 1 de cada mes", [["importante", "!"], ["repeticion", "el 1 de cada mes"]]],
+    ["llamar a Domingo", []],
+  ])("%s", (texto, esperado) => {
+    const { tramos } = interpretar(texto, ahora);
+    expect(tramos.map((t) => [t.tipo, texto.slice(t.inicio, t.fin)])).toEqual(esperado);
+  });
+});
