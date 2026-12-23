@@ -48,7 +48,7 @@ npm run typecheck   # TypeScript de la app, la config y los tests
   - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · I importante · ⌫ borrar.
   - ↩ (o doble clic) abre el detalle: título y notas en Markdown. Esc vuelve a la lista; ⌘↩ también.
   - Tab/⇧Tab o ⌘1–3 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
-- **Luz del día:** el cielo de la cabecera (`src/core/cielo.ts`, sin ubicación: usa la latitud del centro de la península) y los halos de Hechas (`src/core/halo.ts`) se calculan en local. El vuelo al guardar va en una ventana transparente aparte (`src-tauri/src/vuelo.rs` y `src/ventanas/Vuelo.tsx`).
+- **Luz del día:** el resplandor de la cabecera (`src/core/cielo.ts`, sin ubicación: usa la latitud del centro de la península) y los halos de Hechas (`src/core/halo.ts`) se calculan en local. El vuelo al guardar va en una ventana transparente aparte (`src-tauri/src/vuelo.rs` y `src/ventanas/Vuelo.tsx`).
 - **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.
 - **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Opciones. En desarrollo no se toca.
 - **Salir:** clic derecho en el icono de la barra → Salir de Halo.

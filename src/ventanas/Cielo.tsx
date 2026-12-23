@@ -11,21 +11,30 @@ const RADIO_LUNA = 7;
 
 /** El arco del astro queda en la esquina derecha, por encima de las pestañas: no pasa por detrás del texto. */
 const posicionDelAstro = ({ x, altura }: DatosDelCielo["astro"]) => ({
-  left: `${72 + x * 21}%`,
-  top: 30 - altura * 12,
+  x: `${72 + x * 21}%`,
+  y: `${30 - altura * 12}px`,
 });
 
+/** El color del horizonte, junto al astro; el de lo alto, alrededor. */
 const fondo = ([arriba, abajo]: Degradado) =>
-  `linear-gradient(rgb(${arriba.join(" ")}), rgb(${abajo.join(" ")}) 55%)`;
+  `radial-gradient(circle at var(--astro-x) var(--astro-y), rgb(${abajo.join(" ")}), rgb(${arriba.join(" ")}) 150px)`;
 
-/** La luz de ahora mismo: cae desde arriba y se disuelve en el cristal del panel. Es decorativa. */
+/** La luz de ahora mismo: sale del sol o la luna y se apaga antes de llegar al título. Es decorativa. */
 export default memo(function Cielo({ cielo }: { cielo: DatosDelCielo }) {
+  const astro = posicionDelAstro(cielo.astro);
   return (
     // Van los dos cielos y estilos.css elige el del tema.
     <div
       className="cielo"
       aria-hidden
-      style={{ "--cielo-claro": fondo(cielo.claro), "--cielo-oscuro": fondo(cielo.oscuro) } as CSSProperties}
+      style={
+        {
+          "--astro-x": astro.x,
+          "--astro-y": astro.y,
+          "--cielo-claro": fondo(cielo.claro),
+          "--cielo-oscuro": fondo(cielo.oscuro),
+        } as CSSProperties
+      }
     >
       {cielo.estrellas > 0 && (
         <svg className="cielo-estrellas" style={{ opacity: cielo.estrellas }}>
@@ -34,7 +43,7 @@ export default memo(function Cielo({ cielo }: { cielo: DatosDelCielo }) {
           ))}
         </svg>
       )}
-      <div className={`cielo-astro ${cielo.astro.tipo}`} style={posicionDelAstro(cielo.astro)}>
+      <div className={`cielo-astro ${cielo.astro.tipo}`}>
         {cielo.astro.tipo === "luna" && (
           <svg viewBox="-8 -8 16 16">
             <circle r={RADIO_LUNA} className="luna-sombra" />
