@@ -9,6 +9,11 @@ export interface Item {
   important: boolean;
   insistent: boolean;
   rrule: string | null;
+  /** Se repite y se ha movido: cuándo tocaba según su serie. null = sin mover (vale due_at). */
+  series_due_at: string | null;
+  series_has_time: boolean | null;
+  /** Se repite: la ocurrencia de la que viene. */
+  previous_id: string | null;
   snoozed_until: string | null;
   completed_at: string | null;
   created_at: string;
@@ -18,4 +23,4 @@ export interface Item {
 
 /** Lo que se puede indicar al crear un elemento; el resto lo rellena la app. */
 export type NuevoItem = Pick<Item, "title"> &
-  Partial<Pick<Item, "notes" | "due_at" | "has_time" | "important" | "insistent" | "rrule">>;
+  Partial<Pick<Item, "notes" | "due_at" | "has_time" | "important" | "insistent" | "rrule" | "previous_id">>;

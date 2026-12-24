@@ -76,7 +76,7 @@ export default function Opciones() {
     }
   };
 
-  const cambiarHora = (campo: "horaSinHora" | "horaManana" | "horaTarde") => (texto: string) => {
+  const cambiarHora = (campo: "horaSinHora" | "horaManana" | "horaTarde" | "horaNoche") => (texto: string) => {
     const hora = leerHora(texto);
     if (hora) guardar({ ...opciones, [campo]: hora });
   };
@@ -109,6 +109,14 @@ export default function Opciones() {
             type="time"
             value={escribirHora(opciones.horaTarde)}
             onChange={(e) => cambiarHora("horaTarde")(e.target.value)}
+          />
+        </Opcion>
+
+        <Opcion titulo="«Esta noche» son las" ayuda="Al capturar «esta noche» o «por la noche».">
+          <input
+            type="time"
+            value={escribirHora(opciones.horaNoche)}
+            onChange={(e) => cambiarHora("horaNoche")(e.target.value)}
           />
         </Opcion>
 

@@ -28,11 +28,12 @@ describe("opciones ↔ settings", () => {
   });
 
   it("ida y vuelta", () => {
-    const o = { horaSinHora: { h: 8, m: 30 }, horaManana: { h: 7, m: 0 }, horaTarde: { h: 17, m: 0 }, insistenciaMin: 10, tema: "oscuro" as const, atajo: "Cmd+Shift+Space" };
+    const o = { horaSinHora: { h: 8, m: 30 }, horaManana: { h: 7, m: 0 }, horaTarde: { h: 17, m: 0 }, horaNoche: { h: 22, m: 30 }, insistenciaMin: 10, tema: "oscuro" as const, atajo: "Cmd+Shift+Space" };
     expect(ajustesDesdeOpciones(o)).toEqual({
       hora_sin_hora: "08:30",
       hora_manana: "07:00",
       hora_tarde: "17:00",
+      hora_noche: "22:30",
       insistencia_min: "10",
       tema: "oscuro",
       atajo: "Cmd+Shift+Space",

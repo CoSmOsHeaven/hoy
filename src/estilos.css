@@ -658,7 +658,8 @@ kbd {
   }
 }
 
-.captura input {
+.captura input,
+.mover input {
   position: relative;
   display: block;
   width: 100%;
@@ -679,7 +680,8 @@ kbd {
   caret-color: var(--acento);
 }
 
-.captura input::placeholder {
+.captura input::placeholder,
+.mover input::placeholder {
   color: var(--tenue);
   -webkit-text-fill-color: var(--tenue);
 }
@@ -1294,4 +1296,88 @@ textarea.detalle-notas::placeholder {
 
 .captura-pista kbd {
   background: var(--relleno);
+}
+
+/* Mover (R): el campo bajo el título y, debajo, a dónde irá. */
+.mover {
+  display: block;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--relleno);
+  box-shadow: inset 0 0 0 1px var(--linea);
+}
+
+.mover input,
+.mover .campo-copia {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  caret-color: var(--tiempo);
+}
+
+.mover-respuesta {
+  display: block;
+  margin-top: 3px;
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--suave);
+}
+
+.detalle > .mover {
+  margin-top: 0;
+}
+
+.detalle-fecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -2px -5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+
+.detalle-fecha:not(:disabled):hover {
+  background: var(--relleno-fuerte);
+  color: var(--texto);
+}
+
+/* Recibo de lo último hecho, con "Deshacer". */
+.recibo {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px 7px 12px;
+  border-radius: var(--radio);
+  background: light-dark(rgba(255, 255, 255, 0.82), rgba(58, 58, 62, 0.86));
+  box-shadow:
+    0 0 0 1px var(--linea),
+    0 6px 18px rgba(0, 0, 0, 0.14);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  font-size: 12px;
+}
+
+.recibo-texto {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recibo button {
+  flex: none;
+  font-weight: 600;
+  color: var(--tiempo);
+}
+
+.recibo kbd {
+  margin: 0 0 0 4px;
+  font-weight: 500;
 }

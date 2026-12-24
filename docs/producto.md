@@ -35,7 +35,9 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Avisos | Notificación con un botón, Hecho; un clic en ella abre el panel para posponer (+10 min, Mañana). Modo insistente opcional por elemento: repite hasta que actúes. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
 | Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
-| Repetición | Básica: diaria, semanal (días concretos) y mensual, también en lenguaje natural ("cada lunes 9:00"). |
+| Repetición | Cada N horas, diaria, semanal (días concretos) y mensual, con intervalo si hace falta ("cada 2 semanas"), también en lenguaje natural ("cada lunes 9:00"). |
+| Mover | `R` abre un campo en la fila y se escribe la nueva fecha ("viernes", "a las 18", "en 2 horas", "sin fecha"). Lo que no se dice se mantiene. |
+| Deshacer | `⌘Z` deshace lo último hecho en el panel: borrar, mover, posponer, completar, reabrir o marcar importante. Hasta 20 pasos, mientras la app siga abierta. |
 | Completadas | Se tachan, desaparecen a los pocos segundos y quedan en un historial. |
 | Notas | Descripción en Markdown dentro de cada elemento. |
 | Luz del día | En la cabecera del panel, el sol o la luna dan un resplandor discreto que sigue la hora, la estación y la fase de la luna. Al guardar, el anillo de la captura vuela al icono, que late. Lo entendido se ilumina mientras escribes: azul para el tiempo, naranja para lo importante. Cada día deja en Hechas su halo: un trazo por cosa hecha, a su hora. Con "reducir movimiento" no hay animaciones. |
@@ -48,7 +50,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 - **App móvil** (iOS/Android).
 - **Despliegue y distribución**: firma y notarización de Apple. (Las actualizaciones automáticas ya están: se adelantaron tras H6.)
 - **Notas sueltas o diario**, sin tarea asociada.
-- **Repeticiones complejas**: "cada 2 semanas", "el último viernes del mes".
+- **Repeticiones complejas**: "el último viernes del mes", "cada año".
 - **IA para el parser** de fechas, como plan B de chrono.
 - **Proyectos, etiquetas, subtareas, compartir.** No están previstos ni para después.
 
@@ -73,12 +75,16 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | `cada día comprar pan` | Diaria, sin hora (también "todos los días", "a diario") |
 | `pagar el alquiler el 1 de cada mes` | Mensual, el día 1 (también "cada mes el 15"; "cada mes" a secas usa el día de hoy) |
 | `esta tarde revisar PR` | Hoy 16:00 (hora configurable para "esta tarde") |
+| `esta noche sacar la basura` | Hoy 21:00 (hora configurable para "esta noche") |
+| `a las 5 recoger al niño` | Las 17:00: de la 1 a las 6, sin más, es por la tarde. "De la mañana", "5am" o "05:00" para la madrugada |
+| `cada 2 semanas el lunes informe` | Lunes alternos (también "cada 3 días", "cada 2 meses el 15") |
+| `cada 8 horas antibiótico` | La primera dentro de 8 h; con "a las 14", a esa hora |
 
 ### Revisar el día
 
 1. Clic en el icono de la barra (o un atajo) despliega el panel con Hoy.
 2. Arriba, las atrasadas. Luego, lo que tiene hora. Al final, lo que no tiene hora.
-3. Flechas para moverse. `Espacio` marca como hecho, `E` edita, `P` pospone, `I` cambia importante, `Supr` borra.
+3. Flechas para moverse. `Espacio` marca como hecho, `P` pospone, `M` pasa a mañana, `R` mueve a otra fecha, `I` cambia importante, `Supr` borra y `⌘Z` deshace.
 4. Tab o ⌘1–3 cambian de pestaña: Próximos y Hechas (lo completado de los últimos 30 días). ↩ abre el detalle de un elemento con sus notas.
 
 ### Aviso
@@ -105,6 +111,9 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 | `important` | booleano | La marca `!`. |
 | `insistent` | booleano | Repite el aviso hasta que actúes. |
 | `rrule` | texto, opcional | Repetición en formato iCal: `FREQ=WEEKLY;BYDAY=MO`. |
+| `series_due_at` | timestamp UTC, opcional | Se repite y se ha movido: cuándo tocaba según su serie. De ahí sale la siguiente. |
+| `series_has_time` | booleano, opcional | Si esa fecha de la serie tenía hora. |
+| `previous_id` | UUID, opcional | Se repite: la ocurrencia de la que viene. |
 | `snoozed_until` | timestamp UTC, opcional | Próximo aviso si se pospuso. No cambia `due_at`. |
 | `completed_at` | timestamp UTC, opcional | Vacío = pendiente. |
 | `created_at` | timestamp UTC | Alta. |
@@ -113,7 +122,7 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 
 ### settings
 
-Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00), intervalo de insistencia (5 min), atajo global.
+Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00) y de "esta noche" (21:00), intervalo de insistencia (5 min), atajo global.
 
 ### avisos_lanzados
 
@@ -122,7 +131,10 @@ Estado local de cada dispositivo, que no se sincroniza: `item_id` y `notified_at
 ### Reglas que se derivan
 
 - **Atrasado** = `due_at` anterior a hoy y `completed_at` vacío. Se calcula, no se guarda.
-- **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`: la siguiente posterior a su día que no haya pasado ya. Si se completa con retraso, las ocurrencias perdidas no se crean. Deshacer el completado borra la ocurrencia creada.
+- **Repetición**: al completar una ocurrencia, esa fila queda completada y se crea una nueva con la siguiente fecha según la `rrule`: la siguiente posterior a su día que no haya pasado ya. Si se completa con retraso, las ocurrencias perdidas no se crean. Los intervalos se cuentan desde la fecha de la serie.
+- **Mover algo que se repite** (`M` o `R`) cambia solo esa vez; la serie sigue igual. Para cambiar la serie se escribe la repetición nueva ("cada martes").
+- **Reabrir algo que se repite** borra la siguiente ocurrencia si está intacta. Si ya se tocó o se completó, la serie sigue por ella y lo reabierto deja de repetirse.
+- **Sin hora y apuntado o movido después de la hora por defecto**: ese día no avisa (salvo lo insistente), porque lo acabas de escribir.
 - **Próximo aviso** = `snoozed_until` si existe; si no, `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
 - **Se avisa** cuando el próximo aviso ya ha llegado, es de hoy y no se ha avisado desde entonces (`notified_at` anterior al próximo aviso). Lo de días anteriores no se avisa al arrancar: ya sale como atrasado en Hoy.
 

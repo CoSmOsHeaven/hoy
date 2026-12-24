@@ -8,7 +8,7 @@ import { aIsoUtc } from "../core/fechas";
 import { nuevoId } from "../core/ids";
 import type { Item, NuevoItem } from "../core/item";
 import { ajustesDesdeOpciones, opcionesDesdeAjustes, type Opciones } from "../core/opciones";
-import { aManana, posponer } from "../core/posponer";
+import { aManana, posponer, serieDe, type CambioDeFecha } from "../core/posponer";
 import { deRrule, siguienteOcurrencia } from "../core/repeticion";
 import { filaAItem, valorASql } from "./filas";
 
@@ -20,6 +20,14 @@ const EVENTO_CAMBIOS = "items-cambiados";
 
 /** Ídem para las opciones. Rust lo escucha para releerlas (src-tauri/src/programador.rs). */
 const EVENTO_OPCIONES = "opciones-cambiadas";
+
+/** Cómo estaba un elemento antes de un cambio: con esto se deshace (repo.items.restaurar). */
+export interface Cambio {
+  id: string;
+  antes: CamposEditables;
+}
+
+type CamposEditables = Partial<Omit<Item, "id" | "tz" | "created_at" | "updated_at" | "previous_id">>;
 
 let conexion: Promise<Database> | undefined;
 function bd(): Promise<Database> {
@@ -38,10 +46,7 @@ function marcadores(n: number, desde = 1): string[] {
 }
 
 /** Cambia campos de un elemento y actualiza updated_at (la sincronización se guiará por él). */
-function actualizar(
-  id: string,
-  campos: Partial<Pick<Item, "completed_at" | "deleted_at" | "snoozed_until" | "due_at" | "has_time" | "title" | "notes" | "important">>,
-) {
+function actualizar(id: string, campos: CamposEditables) {
   const columnas = Object.keys(campos) as (keyof typeof campos)[];
   const [pUpdated, pId, ...pCampos] = marcadores(columnas.length + 2);
   const asignaciones = columnas.map((c, i) => `${c} = ${pCampos[i]}`).join(", ");
@@ -49,6 +54,16 @@ function actualizar(
     `UPDATE items SET ${asignaciones}, updated_at = ${pUpdated} WHERE id = ${pId}`,
     [aIsoUtc(new Date()), id, ...columnas.map((c) => campos[c])],
   );
+}
+
+/** Cambia un elemento y devuelve cómo estaban esos campos, para poder deshacerlo. */
+async function cambiar(id: string, calcular: (item: Item) => CamposEditables | Promise<CamposEditables>): Promise<Cambio[]> {
+  const item = await repo.items.obtener(id);
+  if (!item) return [];
+  const campos = await calcular(item);
+  const antes = Object.fromEntries((Object.keys(campos) as (keyof CamposEditables)[]).map((c) => [c, item[c]]));
+  await actualizar(id, campos);
+  return [{ id, antes }];
 }
 
 export const repo = {
@@ -82,6 +97,9 @@ export const repo = {
         important: nuevo.important ?? false,
         insistent: nuevo.insistent ?? false,
         rrule: nuevo.rrule ?? null,
+        series_due_at: null,
+        series_has_time: null,
+        previous_id: nuevo.previous_id ?? null,
         snoozed_until: null,
         completed_at: null,
         created_at: ahora,
@@ -103,48 +121,71 @@ export const repo = {
 
     /**
      * Completa un elemento. Si se repite, crea la siguiente ocurrencia (una fila nueva:
-     * la completada queda en el historial) y devuelve su id, para poder deshacerlo.
+     * la completada queda en el historial), contando desde cuándo tocaba según su serie
+     * aunque esta vez se moviera. Se deshace con reabrir().
      */
-    async completar(id: string): Promise<string | null> {
+    async completar(id: string): Promise<void> {
       const item = await repo.items.obtener(id);
-      if (!item || item.completed_at || item.deleted_at) return null; // ya hecho (p. ej. desde el aviso y el panel)
+      if (!item || item.completed_at || item.deleted_at) return; // ya hecho (p. ej. desde el aviso y el panel)
       const ahora = new Date();
       await actualizar(id, { completed_at: aIsoUtc(ahora) });
 
       const regla = item.rrule ? deRrule(item.rrule) : null;
-      if (!regla || !item.due_at) return null;
-      const siguiente = await repo.items.crear({
+      const serie = serieDe(item);
+      if (!regla || !serie.due_at) return;
+      await repo.items.crear({
         title: item.title,
         notes: item.notes,
-        due_at: aIsoUtc(siguienteOcurrencia(regla, new Date(item.due_at), item.has_time, ahora)),
-        has_time: item.has_time,
+        due_at: aIsoUtc(siguienteOcurrencia(regla, new Date(serie.due_at), serie.has_time, ahora)),
+        has_time: serie.has_time,
         important: item.important,
         insistent: item.insistent,
         rrule: item.rrule,
+        previous_id: item.id,
       });
-      return siguiente.id;
     },
 
     /** Cambia el título o las notas (vista de detalle). */
-    editar: (id: string, campos: Partial<Pick<Item, "title" | "notes" | "important">>) => actualizar(id, campos),
+    editar: (id: string, campos: Partial<Pick<Item, "title" | "notes" | "important">>) => cambiar(id, () => campos),
 
     /** +N min: vuelve a avisar dentro de N minutos sin cambiar su fecha. */
-    posponer: (id: string, minutos: number) => actualizar(id, posponer(new Date(), minutos)),
+    posponer: (id: string, minutos: number) => cambiar(id, () => posponer(new Date(), minutos)),
 
     /** Pasa a mañana a la hora de "mañana" de las opciones. */
-    async aManana(id: string): Promise<void> {
+    async aManana(id: string): Promise<Cambio[]> {
       const { horaManana } = await repo.opciones.leer();
-      await actualizar(id, aManana(new Date(), horaManana));
+      return cambiar(id, (item) => aManana(item, new Date(), horaManana));
     },
 
-    /** Deshace "completar"; si se creó la siguiente ocurrencia, la borra. */
-    async reabrir(id: string, siguienteId?: string | null): Promise<void> {
-      if (siguienteId) await repo.items.borrar(siguienteId);
-      await actualizar(id, { completed_at: null });
+    /** Mueve a la fecha que salió de mover() (src/core/posponer.ts). */
+    mover: (id: string, campos: CambioDeFecha) => cambiar(id, () => campos),
+
+    /**
+     * Vuelve a dejar pendiente algo hecho. Si se repite, no puede quedar la serie dos veces:
+     * la siguiente ocurrencia se borra si nadie la ha tocado; si ya se tocó o se completó,
+     * la serie sigue por ella y lo reabierto deja de repetirse.
+     */
+    async reabrir(id: string): Promise<Cambio[]> {
+      const filas = await (await bd()).select<Record<string, unknown>[]>(
+        "SELECT * FROM items WHERE previous_id = $1 AND deleted_at IS NULL",
+        [id],
+      );
+      const siguientes = filas.map(filaAItem);
+      const intactas = siguientes.every((s) => s.completed_at === null && s.updated_at === s.created_at);
+      const cambios: Cambio[] = [];
+      if (intactas) for (const s of siguientes) cambios.push(...(await repo.items.borrar(s.id)));
+      const suelta = { rrule: null, series_due_at: null, series_has_time: null };
+      cambios.push(...(await cambiar(id, () => ({ completed_at: null, ...(intactas ? {} : suelta) }))));
+      return cambios;
     },
 
     /** Borrado lógico: la fila se queda con deleted_at (regla 2). */
-    borrar: (id: string) => actualizar(id, { deleted_at: aIsoUtc(new Date()) }),
+    borrar: (id: string) => cambiar(id, () => ({ deleted_at: aIsoUtc(new Date()) })),
+
+    /** Deshace unos cambios: devuelve cada campo a como estaba. */
+    async restaurar(cambios: Cambio[]): Promise<void> {
+      for (const { id, antes } of cambios) await actualizar(id, antes);
+    },
 
     /** Número de elementos no borrados. */
     async count(): Promise<number> {

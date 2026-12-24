@@ -28,8 +28,17 @@ describe("RRULE", () => {
     expect(aRrule(lunesYJueves)).toBe("FREQ=WEEKLY;BYDAY=MO,TH");
   });
 
-  it("lo que no cubre la v1 no se entiende", () => {
-    expect(deRrule("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")).toBeNull();
+  it("con intervalo", () => {
+    expect(aRrule({ ...lunes, cada: 2 })).toBe("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO");
+    for (const regla of [{ ...lunes, cada: 2 }, { ...diaria, cada: 3 }, { freq: "HOURLY", cada: 8 }, { ...el31, cada: 6 }] as Regla[]) {
+      expect(deRrule(aRrule(regla))).toEqual(regla);
+    }
+    expect(deRrule("FREQ=DAILY;INTERVAL=1")).toEqual(diaria);
+  });
+
+  it("lo que no se cubre no se entiende", () => {
+    expect(deRrule("FREQ=DAILY;INTERVAL=0")).toBeNull();
+    expect(deRrule("FREQ=DAILY;INTERVAL=9999")).toBeNull();
     expect(deRrule("FREQ=YEARLY")).toBeNull();
     expect(deRrule("FREQ=WEEKLY")).toBeNull();
     expect(deRrule("tontería")).toBeNull();
@@ -89,6 +98,41 @@ describe("siguienteOcurrencia", () => {
   });
 });
 
+describe("siguienteOcurrencia con intervalo", () => {
+  it("cada 3 días, y con retraso mantiene el ritmo", () => {
+    const regla: Regla = { ...diaria, cada: 3 };
+    const anterior = local("2026-12-10T00:00:00");
+    expect(siguienteOcurrencia(regla, anterior, false, ahora)).toEqual(local("2026-12-13T00:00:00"));
+    expect(siguienteOcurrencia(regla, anterior, false, local("2026-12-14T10:00:00"))).toEqual(local("2026-12-16T00:00:00"));
+  });
+
+  it("cada 2 semanas, también cruzando el cambio de hora", () => {
+    const regla: Regla = { ...lunes, cada: 2 };
+    expect(siguienteOcurrencia(regla, local("2026-12-14T09:00:00"), true, local("2026-12-14T09:05:00"))).toEqual(local("2026-12-28T09:00:00"));
+    expect(siguienteOcurrencia(regla, local("2027-03-22T09:00:00"), true, local("2027-03-22T09:05:00"))).toEqual(
+      local("2027-04-05T09:00:00", "+02:00"),
+    );
+  });
+
+  it("cada 2 semanas, lunes y jueves: primero acaba la semana", () => {
+    const regla: Regla = { ...lunesYJueves, cada: 2 };
+    expect(siguienteOcurrencia(regla, local("2026-12-14T00:00:00"), false, local("2026-12-14T10:00:00"))).toEqual(local("2026-12-17T00:00:00"));
+    expect(siguienteOcurrencia(regla, local("2026-12-17T00:00:00"), false, local("2026-12-17T10:00:00"))).toEqual(local("2026-12-28T00:00:00"));
+  });
+
+  it("cada 2 meses el 31 se salta los que no lo tienen", () => {
+    expect(siguienteOcurrencia({ ...el31, cada: 2 }, local("2026-12-31T00:00:00"), false, local("2026-12-31T10:00:00"))).toEqual(
+      local("2027-08-31T00:00:00", "+02:00"),
+    );
+  });
+
+  it("cada 8 horas: la siguiente del horario, no 8 horas después de completar", () => {
+    const regla: Regla = { freq: "HOURLY", cada: 8 };
+    expect(siguienteOcurrencia(regla, local("2026-12-10T08:00:00"), true, local("2026-12-10T09:30:00"))).toEqual(local("2026-12-10T16:00:00"));
+    expect(siguienteOcurrencia(regla, local("2026-12-10T08:00:00"), true, local("2026-12-11T01:00:00"))).toEqual(local("2026-12-11T08:00:00"));
+  });
+});
+
 describe("describirRepeticion", () => {
   it.each<[Regla, string]>([
     [diaria, "Cada día"],
@@ -98,6 +142,11 @@ describe("describirRepeticion", () => {
     [{ freq: "WEEKLY", dias: ["MO", "TU", "WE", "TH", "FR"] }, "Entre semana"],
     [{ freq: "WEEKLY", dias: ["SU", "SA"] }, "Fines de semana"],
     [{ freq: "MONTHLY", diaDelMes: 15 }, "Cada mes, el 15"],
+    [{ ...lunes, cada: 2 }, "Cada 2 semanas, el lunes"],
+    [{ ...lunesYJueves, cada: 2 }, "Cada 2 semanas, lunes y jueves"],
+    [{ ...diaria, cada: 3 }, "Cada 3 días"],
+    [{ freq: "HOURLY", cada: 8 }, "Cada 8 horas"],
+    [{ ...el31, cada: 6 }, "Cada 6 meses, el 31"],
   ])("%o → %s", (regla, texto) => {
     expect(describirRepeticion(regla)).toBe(texto);
   });

@@ -16,6 +16,8 @@ export interface Opciones {
   horaManana: Hora;
   /** Hora que se entiende por "esta tarde". */
   horaTarde: Hora;
+  /** Hora que se entiende por "esta noche". */
+  horaNoche: Hora;
   /** Cada cuántos minutos vuelve a avisar un elemento insistente. */
   insistenciaMin: number;
   tema: Tema;
@@ -27,6 +29,7 @@ export const OPCIONES_POR_DEFECTO: Opciones = {
   horaSinHora: { h: 9, m: 0 },
   horaManana: { h: 9, m: 0 },
   horaTarde: { h: 16, m: 0 },
+  horaNoche: { h: 21, m: 0 },
   insistenciaMin: 5,
   tema: "sistema",
   atajo: "Alt+Space",
@@ -37,6 +40,7 @@ export const CLAVES = {
   horaSinHora: "hora_sin_hora",
   horaManana: "hora_manana",
   horaTarde: "hora_tarde",
+  horaNoche: "hora_noche",
   insistenciaMin: "insistencia_min",
   tema: "tema",
   atajo: "atajo",
@@ -63,6 +67,7 @@ export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones 
     horaSinHora: leerHora(ajustes[CLAVES.horaSinHora] ?? "") ?? d.horaSinHora,
     horaManana: leerHora(ajustes[CLAVES.horaManana] ?? "") ?? d.horaManana,
     horaTarde: leerHora(ajustes[CLAVES.horaTarde] ?? "") ?? d.horaTarde,
+    horaNoche: leerHora(ajustes[CLAVES.horaNoche] ?? "") ?? d.horaNoche,
     insistenciaMin: Number.isInteger(insistencia) && insistencia >= 1 ? insistencia : d.insistenciaMin,
     tema: TEMAS.find((t) => t === ajustes[CLAVES.tema]) ?? d.tema,
     atajo: ajustes[CLAVES.atajo]?.trim() || d.atajo,
@@ -75,6 +80,7 @@ export function ajustesDesdeOpciones(o: Opciones): Record<string, string> {
     [CLAVES.horaSinHora]: escribirHora(o.horaSinHora),
     [CLAVES.horaManana]: escribirHora(o.horaManana),
     [CLAVES.horaTarde]: escribirHora(o.horaTarde),
+    [CLAVES.horaNoche]: escribirHora(o.horaNoche),
     [CLAVES.insistenciaMin]: String(o.insistenciaMin),
     [CLAVES.tema]: o.tema,
     [CLAVES.atajo]: o.atajo,

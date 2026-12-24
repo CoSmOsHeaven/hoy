@@ -19,11 +19,13 @@ import { OPCIONES_POR_DEFECTO } from "../core/opciones";
 import { deRrule, describirRepeticion } from "../core/repeticion";
 import { IconoNotas, IconoRepetir } from "./iconos";
 import Detalle from "./Detalle";
-import { repo } from "../data/repo";
+import { repo, type Cambio } from "../data/repo";
+import type { Movimiento } from "../core/posponer";
 import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
 import Cielo from "./Cielo";
 import Halos from "./Halo";
+import Mover from "./Mover";
 import { ENTRADA_VENTANA, useApertura } from "./useApertura";
 
 type Vista = "hoy" | "proximos" | "hechas";
@@ -42,6 +44,20 @@ const MS_ANTES_DE_DESAPARECER = 3000;
 
 /** P pospone esto (como el +10 min del documento). */
 const MINUTOS_AL_POSPONER = 10;
+
+/** Lo que se queda a la vista "Borrada… ⌘Z deshacer". Deshacer sigue valiendo después. */
+const MS_DEL_RECIBO = 6000;
+const DESHECHO = "Deshecho";
+const MS_DE_DESHECHO = 2000;
+/** Cuántos pasos atrás guarda ⌘Z. */
+const PASOS_DESHACER = 20;
+
+/** Algo hecho en el panel que ⌘Z puede deshacer. */
+interface Paso {
+  itemId: string;
+  texto: string;
+  deshacer: () => Promise<unknown>;
+}
 
 const MUELLE = { type: "spring", stiffness: 600, damping: 40 } as const;
 
@@ -67,23 +83,30 @@ export default function Panel() {
   /** Elemento abierto en detalle (Enter o doble clic), o null si se ve la lista. */
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const temporizadores = useRef(new Map<string, number>());
-  /** Completar devuelve la siguiente ocurrencia de lo que se repite: deshacer la borra. */
-  const siguientes = useRef(new Map<string, Promise<string | null>>());
+  /** Elemento que se está moviendo (R): su fila enseña el campo para escribir la fecha. */
+  const [moviendoId, setMoviendoId] = useState<string | null>(null);
+  /** Pasos que ⌘Z puede deshacer, el último al final. */
+  const pasos = useRef<Paso[]>([]);
+  /** El recibo de abajo: qué acaba de pasar. `paso` si se puede deshacer. */
+  const [recibo, setRecibo] = useState<{ texto: string; paso: Paso | null } | null>(null);
   const filas = useRef(new Map<string, HTMLLIElement>());
   /** ⌘ pulsado: los atajos salen junto a lo que manejan (no hay pie fijo de ayuda). */
   const conCmd = useConCmd();
 
   const cargar = useCallback(() => {
     setAhora(new Date());
-    repo.items.pendientes().then(
+    const lecturaPendientes = repo.items.pendientes().then(
       (items) => {
         setPendientes(items);
         setError(null);
       },
       (e) => setError(String(e)),
     );
-    repo.items.completadosDesde(inicioDelHistorial(new Date())).then(setHechos, (e) => setError(String(e)));
+    const lecturaHechos = repo.items
+      .completadosDesde(inicioDelHistorial(new Date()))
+      .then(setHechos, (e) => setError(String(e)));
     repo.opciones.leer().then((o) => setAtajo(o.atajo), () => {});
+    return Promise.all([lecturaPendientes, lecturaHechos]);
   }, []);
 
   // Recarga al arrancar, al abrir el panel y cuando cambian los datos (p. ej. una captura).
@@ -154,7 +177,10 @@ export default function Panel() {
 
   // Al ocultar el panel se vuelve a la lista.
   useEffect(() => {
-    if (apertura === "oculta") setDetalleId(null);
+    if (apertura !== "oculta") return;
+    setDetalleId(null);
+    setMoviendoId(null);
+    setRecibo(null);
   }, [apertura]);
   const seleccionado = lista[Math.min(seleccion, lista.length - 1)];
 
@@ -169,6 +195,7 @@ export default function Panel() {
   const irA = useCallback((destino: Vista) => {
     // Desde el detalle, cambiar de pestaña lo cierra (al cerrarse guarda lo pendiente).
     setDetalleId(null);
+    setMoviendoId(null);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setVista((actual) => {
       setSentido(indiceDe(destino) >= indiceDe(actual) ? 1 : -1);
@@ -184,16 +211,50 @@ export default function Panel() {
       return copia;
     });
 
+  useEffect(() => {
+    if (!recibo) return;
+    const plazo = window.setTimeout(() => setRecibo(null), recibo.texto === DESHECHO ? MS_DE_DESHECHO : MS_DEL_RECIBO);
+    return () => clearTimeout(plazo);
+  }, [recibo]);
+
+  const apuntar = useCallback((paso: Paso) => {
+    pasos.current = [...pasos.current, paso].slice(-PASOS_DESHACER);
+    setRecibo({ texto: paso.texto, paso });
+  }, []);
+
+  /** Hace un cambio y lo deja listo para deshacer. */
+  const hacer = useCallback(
+    (item: Item, texto: string, cambio: Promise<Cambio[]>) => {
+      cambio.catch((e) => {
+        pasos.current = pasos.current.filter((p) => p !== paso);
+        setRecibo({ texto: `No se pudo guardar: ${e}`, paso: null });
+      });
+      const paso: Paso = { itemId: item.id, texto, deshacer: async () => repo.items.restaurar(await cambio) };
+      apuntar(paso);
+    },
+    [apuntar],
+  );
+
+  const deshacer = useCallback(async (elegido?: Paso) => {
+    const paso = elegido ?? pasos.current[pasos.current.length - 1];
+    if (!paso || !pasos.current.includes(paso)) return;
+    pasos.current = pasos.current.filter((p) => p !== paso);
+    try {
+      await paso.deshacer();
+      setRecibo({ texto: DESHECHO, paso: null });
+      // Primero los datos nuevos: si no, iría a la pestaña donde estaba antes de deshacer.
+      await cargar();
+      setEnfocarId(paso.itemId);
+    } catch (e) {
+      setRecibo({ texto: `No se pudo deshacer: ${e}`, paso: null });
+    }
+  }, [cargar]);
+
   const alternarHecho = useCallback(async (item: Item) => {
     const temporizador = temporizadores.current.get(item.id);
     if (temporizador !== undefined) {
-      // Deshacer dentro del margen.
-      clearTimeout(temporizador);
-      temporizadores.current.delete(item.id);
-      quitarDeCompletando(item.id);
-      const siguiente = await siguientes.current.get(item.id);
-      siguientes.current.delete(item.id);
-      await repo.items.reabrir(item.id, siguiente);
+      // Otro clic dentro del margen: es deshacer.
+      await deshacer(pasos.current.filter((p) => p.itemId === item.id).pop());
       return;
     }
     setCompletando((m) => new Map(m).set(item.id, item));
@@ -202,27 +263,50 @@ export default function Panel() {
       item.id,
       window.setTimeout(() => {
         temporizadores.current.delete(item.id);
-        siguientes.current.delete(item.id);
         quitarDeCompletando(item.id);
       }, MS_ANTES_DE_DESAPARECER),
     );
     const completado = repo.items.completar(item.id);
-    siguientes.current.set(item.id, completado);
+    apuntar({
+      itemId: item.id,
+      texto: `Hecha «${item.title}»`,
+      deshacer: async () => {
+        clearTimeout(temporizadores.current.get(item.id));
+        temporizadores.current.delete(item.id);
+        try {
+          await completado;
+          await repo.items.reabrir(item.id);
+        } finally {
+          quitarDeCompletando(item.id);
+        }
+      },
+    });
     await completado;
-  }, []);
+  }, [apuntar, deshacer]);
 
-  const borrar = useCallback((item: Item) => repo.items.borrar(item.id), []);
+  const borrar = useCallback(
+    (item: Item) => hacer(item, `Borrada «${item.title}»`, repo.items.borrar(item.id)),
+    [hacer],
+  );
+
+  const mover = useCallback(
+    (item: Item, { campos, respuesta }: Movimiento) => {
+      setMoviendoId(null);
+      hacer(item, `Movida: ${respuesta[0]}`, repo.items.mover(item.id, campos));
+    },
+    [hacer],
+  );
 
   /** En Hechas, Espacio (o el círculo) reabre: vuelve a su sitio entre lo pendiente. */
   const alternar = useCallback(
-    (item: Item) => (vista === "hechas" ? repo.items.reabrir(item.id) : alternarHecho(item)),
-    [vista, alternarHecho],
+    (item: Item) => (vista === "hechas" ? hacer(item, `Reabierta «${item.title}»`, repo.items.reabrir(item.id)) : alternarHecho(item)),
+    [vista, alternarHecho, hacer],
   );
 
   // Teclado: ↑↓ moverse, Espacio hecho, ⌫/Supr borrar, Tab/⇧Tab cambiar de vista, Esc cerrar.
   useEffect(() => {
     function alPulsar(e: KeyboardEvent) {
-      if (detalleId) return; // el detalle lleva su propio teclado
+      if (detalleId || moviendoId) return; // el detalle y el campo de mover llevan su propio teclado
       switch (e.key) {
         case "Enter":
           e.preventDefault();
@@ -243,12 +327,26 @@ export default function Panel() {
         case "p":
         case "P":
           e.preventDefault();
-          if (seleccionado && vista !== "hechas") repo.items.posponer(seleccionado.id, MINUTOS_AL_POSPONER);
+          if (seleccionado && vista !== "hechas")
+            hacer(seleccionado, `Pospuesta ${MINUTOS_AL_POSPONER} min`, repo.items.posponer(seleccionado.id, MINUTOS_AL_POSPONER));
+          break;
+        case "r":
+        case "R":
+          if (e.metaKey) break;
+          e.preventDefault();
+          if (seleccionado && vista !== "hechas" && !completando.has(seleccionado.id)) setMoviendoId(seleccionado.id);
+          break;
+        case "z":
+        case "Z":
+          if (e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            deshacer();
+          }
           break;
         case "m":
         case "M":
           e.preventDefault();
-          if (seleccionado && vista !== "hechas") repo.items.aManana(seleccionado.id);
+          if (seleccionado && vista !== "hechas") hacer(seleccionado, "Movida a mañana", repo.items.aManana(seleccionado.id));
           break;
         case "Backspace":
         case "Delete":
@@ -260,7 +358,12 @@ export default function Panel() {
         case "!":
           // Marca o quita "importante" (lo insistente sigue siéndolo: se elige al capturar con !!).
           e.preventDefault();
-          if (seleccionado && vista !== "hechas") repo.items.editar(seleccionado.id, { important: !seleccionado.important });
+          if (seleccionado && vista !== "hechas")
+            hacer(
+              seleccionado,
+              seleccionado.important ? "Ya no es importante" : "Marcada como importante",
+              repo.items.editar(seleccionado.id, { important: !seleccionado.important }),
+            );
           break;
         case "n":
         case "N":
@@ -296,7 +399,7 @@ export default function Panel() {
     }
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [lista.length, seleccionado, vista, alternar, borrar, irA, detalleId]);
+  }, [lista.length, seleccionado, vista, alternar, borrar, irA, detalleId, moviendoId, completando, hacer, deshacer]);
 
   const [titularVacio, textoVacio] = VISTAS[indiceDe(vista)].vacia;
   const cielo = useMemo(() => cieloDe(ahora), [ahora]);
@@ -362,6 +465,7 @@ export default function Panel() {
               item={enDetalle}
               ahora={ahora}
               alCerrar={cerrarDetalle}
+              alMover={(movimiento) => mover(enDetalle, movimiento)}
               alCambiarPestaña={(cambio) =>
                 irA(
                   "paso" in cambio
@@ -413,6 +517,9 @@ export default function Panel() {
                           pasada={vista === "hoy" && yaPaso(item, ahora)}
                           conCmd={conCmd}
                           hecha={vista === "hechas" || completando.has(item.id)}
+                          moviendo={moviendoId === item.id}
+                          alMover={(movimiento) => mover(item, movimiento)}
+                          alCancelarMover={() => setMoviendoId(null)}
                           alSeleccionar={() => setSeleccion(i)}
                           alAbrir={() => setDetalleId(item.id)}
                           alAlternarHecho={() => alternar(item)}
@@ -472,7 +579,28 @@ export default function Panel() {
           </motion.footer>
         )}
       </AnimatePresence>
-      <span className={conCmd ? "pista-cmd oculta" : "pista-cmd"} aria-hidden>
+      {/* Recibo de lo último que has hecho, con la salida a mano. */}
+      <AnimatePresence>
+        {recibo && !(conCmd && enDetalle) && (
+          <motion.div
+            key="recibo"
+            className="recibo"
+            role="status"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.16 }}
+          >
+            <span className="recibo-texto">{recibo.texto}</span>
+            {recibo.paso && (
+              <button onClick={() => deshacer(recibo.paso!)} tabIndex={-1}>
+                Deshacer <kbd>⌘Z</kbd>
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <span className={conCmd || recibo ? "pista-cmd oculta" : "pista-cmd"} aria-hidden>
         ⌘ atajos
       </span>
     </motion.main>
@@ -488,6 +616,9 @@ interface PropsFila {
   pasada: boolean;
   conCmd: boolean;
   hecha: boolean;
+  moviendo: boolean;
+  alMover: (movimiento: Movimiento) => void;
+  alCancelarMover: () => void;
   alSeleccionar: () => void;
   alAbrir: () => void;
   alAlternarHecho: () => void;
@@ -498,7 +629,7 @@ interface PropsFila {
 }
 
 function Fila(props: PropsFila) {
-  const { item, vista, ahora, seleccionada, pasada, conCmd, hecha } = props;
+  const { item, vista, ahora, seleccionada, pasada, conCmd, hecha, moviendo, alMover, alCancelarMover } = props;
   const { alSeleccionar, alAbrir, alAlternarHecho, alBorrar, refFila, ref } = props;
   const atrasada = esAtrasado(item, ahora);
   const clases = ["fila", hecha && "hecha", item.important && "importante", pasada && "pasada"]
@@ -568,6 +699,7 @@ function Fila(props: PropsFila) {
             <IconoRepetir />
           </span>
         )}
+        {moviendo && <Mover item={item} alMover={alMover} alCancelar={alCancelarMover} />}
       </span>
       {atajos ? (
         <span className="atajos-fila">
@@ -576,6 +708,7 @@ function Fila(props: PropsFila) {
             <>
               <kbd>P</kbd>
               <kbd>M</kbd>
+              <kbd>R</kbd>
             </>
           )}
           <kbd>↩</kbd>

@@ -41,12 +41,12 @@ npm run typecheck   # TypeScript de la app, la config y los tests
 
 - **Atajo de captura:** `⌥Space` por defecto. Se cambia en Opciones (clic derecho en el icono → Opciones…, o ⌘, en el panel).
 - **Base de datos:** `~/Library/Application Support/com.rzubasti.hoy/hoy.db`. Las migraciones están en `src-tauri/migrations/` y se registran en `src-tauri/src/basedatos.rs`.
-- **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). La hora de "esta tarde" está en `src/core/opciones.ts`.
+- **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). Las horas de "esta tarde" y "esta noche" están en `src/core/opciones.ts`.
 - **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Los tests de Rust se pasan con `cargo test` dentro de `src-tauri/`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.
 - **Panel:** pestañas Hoy, Próximos y Hechas. Hoy incluye al final lo que no tiene fecha (las tareas).
-  - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · I importante · ⌫ borrar.
-  - ↩ (o doble clic) abre el detalle: título y notas en Markdown. Esc vuelve a la lista; ⌘↩ también.
+  - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · R mover a otra fecha (escrita) · I importante · ⌫ borrar · ⌘Z deshacer.
+  - ↩ (o doble clic) abre el detalle: título, fecha (clic para cambiarla) y notas en Markdown. Esc vuelve a la lista; ⌘↩ también.
   - Tab/⇧Tab o ⌘1–3 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
 - **Luz del día:** el resplandor de la cabecera (`src/core/cielo.ts`, sin ubicación: usa la latitud del centro de la península) y los halos de Hechas (`src/core/halo.ts`) se calculan en local. El vuelo al guardar va en una ventana transparente aparte (`src-tauri/src/vuelo.rs` y `src/ventanas/Vuelo.tsx`).
 - **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.

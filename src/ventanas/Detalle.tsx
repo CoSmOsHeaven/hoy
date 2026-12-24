@@ -7,7 +7,9 @@ import type { Item } from "../core/item";
 import { describirCuando, horaLocal } from "../core/formato";
 import { alternarCasilla, limpiarNotas } from "../core/notas";
 import { deRrule, describirRepeticion } from "../core/repeticion";
+import type { Movimiento } from "../core/posponer";
 import { repo } from "../data/repo";
+import Mover from "./Mover";
 import { IconoCalendario, IconoImportante, IconoRepetir, IconoReloj } from "./iconos";
 
 /** Tras dejar de escribir, se guarda a este ritmo (y siempre al salir). */
@@ -21,14 +23,17 @@ interface Props {
   item: Item;
   ahora: Date;
   alCerrar: () => void;
+  alMover: (movimiento: Movimiento) => void;
   /** Tab/⇧Tab (paso 1/-1) o ⌘1–3 (índice): cambian de pestaña, como en la lista. */
   alCambiarPestaña: (cambio: { paso: number } | { indice: number }) => void;
 }
 
-export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Props) {
+export default function Detalle({ item, ahora, alCerrar, alMover, alCambiarPestaña }: Props) {
   const [titulo, setTitulo] = useState(item.title);
   const [notas, setNotas] = useState(item.notes ?? "");
   const [editando, setEditando] = useState(!item.notes);
+  /** Clic en la fecha: se cambia escribiendo, como con R en la lista. */
+  const [moviendo, setMoviendo] = useState(false);
   const refTitulo = useRef<HTMLInputElement>(null);
   const refNotas = useRef<HTMLTextAreaElement>(null);
   // Lo último guardado, para no escribir si no cambió nada.
@@ -141,13 +146,16 @@ export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Pr
       />
 
       <p className="detalle-meta">
-        {item.due_at ? (
-          <span>
-            {item.has_time ? <IconoReloj /> : <IconoCalendario />} {describirCuando(item.due_at, item.has_time, ahora)}
-          </span>
-        ) : (
-          <span>Sin fecha</span>
-        )}
+        <button
+          className="detalle-fecha"
+          title="Cambiar la fecha"
+          tabIndex={-1}
+          disabled={item.completed_at !== null}
+          onClick={() => setMoviendo((m) => !m)}
+        >
+          {item.due_at && item.has_time ? <IconoReloj /> : <IconoCalendario />}{" "}
+          {item.due_at ? describirCuando(item.due_at, item.has_time, ahora) : "Sin fecha"}
+        </button>
         {regla && (
           <span>
             <IconoRepetir /> {describirRepeticion(regla)}
@@ -160,6 +168,17 @@ export default function Detalle({ item, ahora, alCerrar, alCambiarPestaña }: Pr
         )}
         {item.completed_at && <span>Hecha a las {horaLocal(item.completed_at)}</span>}
       </p>
+
+      {moviendo && (
+        <Mover
+          item={item}
+          alMover={(movimiento) => {
+            setMoviendo(false);
+            alMover(movimiento);
+          }}
+          alCancelar={() => setMoviendo(false)}
+        />
+      )}
 
       {editando ? (
         <textarea

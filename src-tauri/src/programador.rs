@@ -89,6 +89,18 @@ pub(crate) fn proximo_aviso<Tz: TimeZone>(
         .map(|d| d.with_timezone(&Utc))
 }
 
+/// Lo que no tiene hora y se apunta (o se mueve) cuando su hora por defecto ya pasó no avisa:
+/// lo acabas de escribir, y un aviso inmediato sobra. Lo pospuesto y lo insistente sí avisan.
+pub(crate) fn llega_tarde(
+    proximo: DateTime<Utc>,
+    has_time: bool,
+    pospuesto: bool,
+    insistente: bool,
+    cambiado: Option<DateTime<Utc>>,
+) -> bool {
+    !has_time && !pospuesto && !insistente && cambiado.is_some_and(|c| c >= proximo)
+}
+
 /// Se avisa si el aviso ya llegó, es de hoy (en `tz`) y no se avisó desde entonces.
 /// Lo de días anteriores no: ya sale como atrasado en Hoy.
 /// Si es insistente (`insistencia` con valor), además vuelve a avisar cuando ha pasado ese
@@ -170,7 +182,7 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
 
     let filas = sqlx::query(
         "SELECT i.id, i.title, i.due_at, i.has_time, i.important, i.insistent,
-                i.snoozed_until, a.notified_at
+                i.snoozed_until, i.updated_at, a.notified_at
          FROM items i LEFT JOIN avisos_lanzados a ON a.item_id = i.id
          WHERE i.deleted_at IS NULL AND i.completed_at IS NULL AND i.due_at IS NOT NULL",
     )
@@ -196,6 +208,17 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
         else {
             continue;
         };
+
+        let cambiado = fecha(fila.try_get("updated_at")?);
+        if llega_tarde(
+            proximo,
+            has_time,
+            snoozed_until.is_some(),
+            insistent,
+            cambiado,
+        ) {
+            continue;
+        }
 
         if debe_avisar(proximo, notified_at, insistencia, ahora, &tz) {
             let title: String = fila.try_get("title")?;
@@ -472,6 +495,18 @@ mod tests {
             ahora,
             &madrid()
         ));
+    }
+
+    #[test]
+    fn sin_hora_apuntado_despues_de_su_hora_no_avisa() {
+        let nueve = utc("2026-12-10T08:00:00Z");
+        let once = Some(utc("2026-12-10T10:00:00Z"));
+        let anoche = Some(utc("2026-12-09T21:00:00Z"));
+        assert!(llega_tarde(nueve, false, false, false, once));
+        assert!(!llega_tarde(nueve, false, false, false, anoche));
+        assert!(!llega_tarde(nueve, true, false, false, once)); // con hora
+        assert!(!llega_tarde(nueve, false, true, false, once)); // pospuesto
+        assert!(!llega_tarde(nueve, false, false, true, once)); // insistente
     }
 
     #[test]

@@ -72,8 +72,53 @@ describe("reglas propias", () => {
     const opciones = { ...OPCIONES_POR_DEFECTO, horaManana: { h: 8, m: 15 } };
     expect(interpretar("mañana gimnasio", ahora, opciones).due_at).toBe(madrid("2026-12-11T08:15:00"));
     expect(interpretar("mañana a las 18 gimnasio", ahora, opciones).due_at).toBe(madrid("2026-12-11T18:00:00"));
-    expect(interpretar("mañana por la noche cenar", ahora, opciones)).toMatchObject({ has_time: false });
     expect(interpretar("pasado mañana dentista", ahora, opciones)).toMatchObject({ has_time: false });
+  });
+
+  it("'esta noche' y 'por la noche' usan la hora de las opciones", () => {
+    expect(interpretar("esta noche sacar la basura", ahora)).toMatchObject({
+      title: "Sacar la basura",
+      due_at: madrid("2026-12-10T21:00:00"),
+      has_time: true,
+    });
+    const opciones = { ...OPCIONES_POR_DEFECTO, horaNoche: { h: 22, m: 30 } };
+    expect(interpretar("mañana por la noche cenar", ahora, opciones).due_at).toBe(madrid("2026-12-11T22:30:00"));
+  });
+
+  it("'esta noche' cuando su hora ya pasó: hoy, sin hora", () => {
+    const tarde = new Date("2026-12-10T23:00:00+01:00");
+    expect(interpretar("esta noche sacar la basura", tarde)).toMatchObject({ due_at: madrid("2026-12-10T00:00:00"), has_time: false });
+  });
+
+  it.each([
+    ["a las 5 recoger al niño", "2026-12-10T17:00:00"],
+    ["a la 1 comer", "2026-12-10T13:00:00"],
+    ["a las 5 y media recoger al niño", "2026-12-10T17:30:00"],
+    ["a la 1 menos cuarto comer", "2026-12-10T12:45:00"],
+    ["mañana a las 5 café", "2026-12-11T17:00:00"],
+    ["el viernes a las 5 café", "2026-12-11T17:00:00"],
+    ["hoy a las 5 café", "2026-12-10T17:00:00"],
+    ["a las 9 de la noche cenar", "2026-12-10T21:00:00"],
+    ["a las 8 de la tarde cenar", "2026-12-10T20:00:00"],
+    ["a las 5 de la mañana vuelo", "2026-12-11T05:00:00"],
+    ["a las 5 y media de la mañana vuelo", "2026-12-11T05:30:00"],
+    ["mañana a las 2 de la madrugada copia", "2026-12-11T02:00:00"],
+    ["a las 05:00 vuelo", "2026-12-11T05:00:00"],
+    ["5am vuelo", "2026-12-11T05:00:00"],
+    ["a las 7 correr", "2026-12-11T07:00:00"],
+    ["en 15 horas mirar el horno", "2026-12-11T03:00:00"],
+  ])("la hora que quieres decir: %s", (texto, esperado) => {
+    const r = interpretar(texto, ahora);
+    expect(r.due_at).toBe(madrid(esperado));
+    expect(r.title).toMatch(/^(Recoger al niño|Comer|Café|Cenar|Vuelo|Copia|Correr|Mirar el horno)$/);
+  });
+
+  it("si la tarde también ha pasado, mañana por la tarde", () => {
+    expect(interpretar("a las 5 llamar", new Date("2026-12-10T18:00:00+01:00")).due_at).toBe(madrid("2026-12-11T17:00:00"));
+  });
+
+  it("'el lunes que viene'", () => {
+    expect(interpretar("el lunes que viene dentista", ahora)).toMatchObject({ title: "Dentista", due_at: madrid("2026-12-14T00:00:00") });
   });
 
   it("'a mediodía' tiene hora", () => {
@@ -128,6 +173,16 @@ describe("repetición", () => {
     ["cada semana sacar la basura", "FREQ=WEEKLY;BYDAY=TH", "2026-12-10T00:00:00", false, "Sacar la basura"],
     ["pagar el alquiler el 1 de cada mes", "FREQ=MONTHLY;BYMONTHDAY=1", "2027-01-01T00:00:00", false, "Pagar el alquiler"],
     ["cada mes el día 15 a las 10 factura", "FREQ=MONTHLY;BYMONTHDAY=15", "2026-12-15T10:00:00", true, "Factura"],
+    ["cada 2 semanas regar las plantas", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH", "2026-12-10T00:00:00", false, "Regar las plantas"],
+    ["cada dos semanas el lunes a las 9 informe", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "2026-12-14T09:00:00", true, "Informe"],
+    ["cada 3 días regar", "FREQ=DAILY;INTERVAL=3", "2026-12-10T00:00:00", false, "Regar"],
+    ["cada 3 días desde el lunes regar", "FREQ=DAILY;INTERVAL=3", "2026-12-14T00:00:00", false, "Regar"],
+    ["cada quince días a las 10 cuentas", "FREQ=DAILY;INTERVAL=15", "2026-12-11T10:00:00", true, "Cuentas"],
+    ["cada 8 horas antibiótico", "FREQ=HOURLY;INTERVAL=8", "2026-12-10T20:00:00", true, "Antibiótico"],
+    ["cada 8 horas a las 14 antibiótico", "FREQ=HOURLY;INTERVAL=8", "2026-12-10T14:00:00", true, "Antibiótico"],
+    ["cada 2 meses el 15 factura", "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15", "2026-12-15T00:00:00", false, "Factura"],
+    ["cada 1 día pan", "FREQ=DAILY", "2026-12-10T00:00:00", false, "Pan"],
+    ["cada día a las 5 merienda", "FREQ=DAILY", "2026-12-10T17:00:00", true, "Merienda"],
     ["revisar cuentas cada mes", "FREQ=MONTHLY;BYMONTHDAY=10", "2026-12-10T00:00:00", false, "Revisar cuentas"],
   ])("%s", (texto, rrule, primera, has_time, title) => {
     expect(interpretar(texto, ahora)).toMatchObject({ rrule, due_at: madrid(primera), has_time, title });

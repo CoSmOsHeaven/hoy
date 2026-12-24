@@ -4,7 +4,7 @@
 import * as chrono from "chrono-node";
 import { aIsoUtc } from "./fechas";
 import { OPCIONES_POR_DEFECTO, type Opciones } from "./opciones";
-import { aRrule, DIAS_ICAL, primeraOcurrencia, type DiaIcal, type Regla } from "./repeticion";
+import { aRrule, DIAS_ICAL, INTERVALO_MAXIMO, primeraOcurrencia, type DiaIcal, type Regla } from "./repeticion";
 
 /** Trozo de lo escrito que la app ha entendido: [inicio, fin) sobre el texto original. */
 export interface Tramo {
@@ -18,6 +18,10 @@ export interface Interpretacion {
   /** ISO 8601 UTC. Sin hora: medianoche local de ese día. null = sin fecha (tarea). */
   due_at: string | null;
   has_time: boolean;
+  /** El día se ha dicho ("el viernes", "esta noche"); en "a las 18" a secas, no. */
+  dia_dicho: boolean;
+  /** La hora se ha dicho; en "mañana" a secas la pone la app y no cuenta. */
+  hora_dicha: boolean;
   important: boolean;
   /** "!!": además de importante, el aviso se repite hasta que actúes. */
   insistent: boolean;
@@ -54,8 +58,25 @@ function esFalsoPositivo(texto: string, indice: number): boolean {
 /** Palabras que se quedan sueltas delante de la fecha: "el lunes", "a las 8", "cada lunes". */
 const CONECTOR_DELANTE = /(?:^|\s)(cada|el|la|a|para|desde|hasta)\s*$/i;
 
-/** "mañana por la tarde": chrono no lo junta con la fecha. La tarde usa horaTarde; mañana y noche, solo el día. */
-const FRANJA_DETRAS = /^\s+por la (mañana|tarde|noche)(?=\s|$|[,.;])/i;
+/** "mañana por la tarde", "a las 5 de la tarde": chrono no lo junta con la fecha. */
+const FRANJA_DETRAS = /^\s+(?:por|de) la (mañana|tarde|noche|madrugada)(?=\s|$|[,.;])/i;
+
+/** "el lunes que viene": forwardDate ya da el siguiente; solo hay que quitarlo del título. */
+const QUE_VIENE_DETRAS = /^\s+que viene(?=\s|$|[,.;])/i;
+
+/** Horas que, dichas a secas, son de la tarde: "a las 5 recoger al niño". A partir de las 7 vale lo escrito. */
+const ULTIMA_HORA_AMBIGUA = 6;
+/** Con el cero delante ("05:00") es la hora de 24 h, tal cual. */
+const HORA_CON_CERO = /\blas?\s+0\d|(?<!\d)0\d[:.h]/;
+
+/** Si una hora de 1 a 11 sin "am/pm" es en realidad de la tarde o de la noche. */
+function esDeTarde(h: number, frase: string): boolean {
+  if (h < 1 || h > 11) return false;
+  if (/\btarde\b/.test(frase)) return true;
+  if (/\bnoche\b/.test(frase)) return h >= 6; // "las 2 de la noche" es de madrugada
+  if (/(?:por|de) la (?:mañana|madrugada)|\besta mañana/.test(frase) || HORA_CON_CERO.test(frase)) return false;
+  return h <= ULTIMA_HORA_AMBIGUA;
+}
 
 /** "a las 9 y media", "a las 10 menos cuarto": chrono se queda en la hora en punto. */
 const FRACCION_DETRAS = /^\s+(y media|y cuarto|menos cuarto)\b/i;
@@ -64,7 +85,10 @@ const MINUTOS_FRACCION: Record<string, number> = { "y media": 30, "y cuarto": 15
 // ───────── Repetición ─────────
 
 /** Una regla a medias: a "cada semana" o "cada mes" les falta el día, que sale de la fecha o de hoy. */
-type ReglaParcial = Regla | { freq: "WEEKLY"; dias: null } | { freq: "MONTHLY"; diaDelMes: null };
+type ReglaParcial =
+  | Regla
+  | { freq: "WEEKLY"; dias: null; cada?: number }
+  | { freq: "MONTHLY"; diaDelMes: null; cada?: number };
 
 const DIA = "(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?)";
 const LISTA_DIAS = `${DIA}(?:(?:\\s*,\\s*|\\s+y\\s+)${DIA})*`;
@@ -76,8 +100,29 @@ const DE_DIA: Record<string, DiaIcal> = { lu: "MO", ma: "TU", mi: "WE", ju: "TH"
 const diasDe = (lista: string): DiaIcal[] =>
   [...lista.toLowerCase().matchAll(new RegExp(DIA, "giu"))].map((m) => DE_DIA[m[0].slice(0, 2)]);
 
+const NUMEROS = ["un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce"];
+const N = `(\\d{1,3}|${NUMEROS.join("|")}|quince)`;
+/** "2" o "dos" → { cada: 2 }. Con 1 no hay intervalo: "cada 1 día" es "cada día". */
+function intervaloDe(texto: string): { cada?: number } {
+  const t = texto.toLowerCase();
+  const n = /^\d/.test(t) ? Number(t) : t === "quince" ? 15 : NUMEROS.indexOf(t) + 1;
+  return n === 1 ? {} : { cada: n };
+}
+
 /** En orden: lo más concreto antes ("cada mes el 15" antes que "cada mes"; "fines de semana" antes que "semana"). */
 const REPETICIONES: [RegExp, (m: RegExpMatchArray) => ReglaParcial][] = [
+  [patronDe(`cada\\s+${N}\\s*(?:h|horas?)`), (m) => ({ freq: "HOURLY", ...intervaloDe(m[1]) })],
+  [patronDe(`cada\\s+${N}\\s+d[ií]as?`), (m) => ({ freq: "DAILY", ...intervaloDe(m[1]) })],
+  [
+    patronDe(`cada\\s+${N}\\s+semanas?\\s*,?\\s*(?:el|los)\\s+(${LISTA_DIAS})`),
+    (m) => ({ freq: "WEEKLY", dias: diasDe(m[2]), ...intervaloDe(m[1]) }),
+  ],
+  [patronDe(`cada\\s+${N}\\s+semanas?`), (m) => ({ freq: "WEEKLY", dias: null, ...intervaloDe(m[1]) })],
+  [
+    patronDe(`cada\\s+${N}\\s+mes(?:es)?\\s*,?\\s*el\\s+(?:d[ií]a\\s+)?(\\d{1,2})(?!\\s+de\\s)`),
+    (m) => ({ freq: "MONTHLY", diaDelMes: Number(m[2]), ...intervaloDe(m[1]) }),
+  ],
+  [patronDe(`cada\\s+${N}\\s+mes(?:es)?`), (m) => ({ freq: "MONTHLY", diaDelMes: null, ...intervaloDe(m[1]) })],
   [
     patronDe(`(?:de\\s+)?lunes\\s+a\\s+viernes|entre\\s+semana|${CADA}\\s+d[ií]as?\\s+laborables?|(?:los\\s+)?d[ií]as\\s+laborables`),
     () => ({ freq: "WEEKLY", dias: ["MO", "TU", "WE", "TH", "FR"] }),
@@ -110,6 +155,7 @@ function extraerRepeticion(
     if (m && m.index !== undefined) {
       const dias = regla(m);
       if (dias.freq === "MONTHLY" && dias.diaDelMes !== null && (dias.diaDelMes < 1 || dias.diaDelMes > 31)) continue;
+      if (dias.cada !== undefined && (dias.cada < 1 || dias.cada > INTERVALO_MAXIMO[dias.freq])) continue;
       const fin = m.index + m[0].length;
       return { regla: dias, resto: borrarTramo(texto, m.index, fin), inicio: m.index, fin };
     }
@@ -119,8 +165,8 @@ function extraerRepeticion(
 
 /** Completa "cada semana"/"cada mes" con el día de la fecha dicha ("cada semana el viernes") o el de hoy. */
 function completar(regla: ReglaParcial, dia: Date): Regla {
-  if (regla.freq === "WEEKLY" && regla.dias === null) return { freq: "WEEKLY", dias: [DIAS_ICAL[dia.getDay()]] };
-  if (regla.freq === "MONTHLY" && regla.diaDelMes === null) return { freq: "MONTHLY", diaDelMes: dia.getDate() };
+  if (regla.freq === "WEEKLY" && regla.dias === null) return { ...regla, dias: [DIAS_ICAL[dia.getDay()]] };
+  if (regla.freq === "MONTHLY" && regla.diaDelMes === null) return { ...regla, diaDelMes: dia.getDate() };
   return regla as Regla;
 }
 
@@ -145,6 +191,8 @@ function ordenarTramos(entrada: string, tramos: Tramo[]): Tramo[] {
   }
   return limpios;
 }
+
+const inicioDelDia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 function limpiarTitulo(texto: string): string {
   const limpio = texto
@@ -184,7 +232,9 @@ export function interpretar(
     return {
       title: titulo,
       due_at: aIsoUtc(primera),
-      has_time: false,
+      has_time: regla.freq === "HOURLY",
+      dia_dicho: true,
+      hora_dicha: regla.freq === "HOURLY",
       important,
       insistent,
       rrule: aRrule(regla),
@@ -196,6 +246,8 @@ export function interpretar(
       title: limpiarTitulo(texto) || entrada.trim(),
       due_at: null,
       has_time: false,
+      dia_dicho: false,
+      hora_dicha: false,
       important,
       insistent,
       rrule: null,
@@ -207,27 +259,47 @@ export function interpretar(
   let fin = resultado.index + resultado.text.length;
   const fecha = resultado.start.date();
   let has_time = resultado.start.isCertain("hour");
+  const fraccion = has_time ? texto.slice(fin).match(FRACCION_DETRAS) : null;
+  if (fraccion) fin += fraccion[0].length;
   const franja = texto.slice(fin).match(FRANJA_DETRAS);
   if (franja) fin += franja[0].length;
+  if (resultado.start.isCertain("weekday")) fin += texto.slice(fin).match(QUE_VIENE_DETRAS)?.[0].length ?? 0;
   const frase = (resultado.text + (franja?.[0] ?? "")).toLowerCase();
+  const dia_dicho =
+    resultado.start.isCertain("weekday") || resultado.start.isCertain("day") || /\besta (?:mañana|tarde|noche)\b/.test(frase);
 
   // Reglas propias sobre lo que entendió chrono.
-  if (!has_time && /\btarde\b/.test(frase)) {
-    fecha.setHours(opciones.horaTarde.h, opciones.horaTarde.m, 0, 0);
-    has_time = true;
-  } else if (!has_time && /^mañana(?: por la mañana)?$/.test(frase.trim())) {
-    // "mañana" a secas (o "mañana por la mañana"): a la hora de "mañana" de las opciones.
-    fecha.setHours(opciones.horaManana.h, opciones.horaManana.m, 0, 0);
-    has_time = true;
-  } else if (/mediod[ií]a/.test(frase)) {
-    fecha.setHours(12, 0, 0, 0);
-    has_time = true;
+  let hora_dicha = true;
+  if (has_time && !resultado.start.isCertain("meridiem")) {
+    const h = fecha.getHours();
+    if (h === 12 && /\bnoche\b/.test(frase)) fecha.setHours(24);
+    else if (esDeTarde(h, frase)) {
+      fecha.setHours(h + 12);
+      // Sin día, chrono pudo saltar a mañana porque las 5:00 ya habían pasado: vuelve a hoy si aún toca.
+      if (!dia_dicho) {
+        fecha.setFullYear(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+        if (fecha <= ahora) fecha.setDate(fecha.getDate() + 1);
+      }
+    }
+  } else if (!has_time) {
+    const hora = /\btarde\b/.test(frase)
+      ? opciones.horaTarde
+      : /\bnoche\b/.test(frase)
+        ? opciones.horaNoche
+        : /^mañana(?: por la mañana)?$/.test(frase.trim())
+          ? opciones.horaManana // "mañana" a secas (o "mañana por la mañana")
+          : /mediod[ií]a/.test(frase)
+            ? { h: 12, m: 0 }
+            : null;
+    has_time = hora !== null;
+    hora_dicha = hora !== null && frase.trim() !== "mañana";
+    // "Esta" es hoy, aunque chrono salte a mañana si ya es tarde.
+    if (/\besta\b/.test(frase)) fecha.setFullYear(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+    if (hora) fecha.setHours(hora.h, hora.m, 0, 0);
+    // "Esta noche" a las 23:00: su hora ya pasó. Se queda en hoy, sin avisar al momento.
+    if (hora && fecha <= ahora && fecha.toDateString() === ahora.toDateString()) has_time = hora_dicha = false;
   }
-  const fraccion = texto.slice(fin).match(FRACCION_DETRAS);
-  if (has_time && fraccion) {
-    fecha.setMinutes(fecha.getMinutes() + MINUTOS_FRACCION[fraccion[1].toLowerCase()]);
-    fin += fraccion[0].length;
-  }
+  if (fraccion) fecha.setMinutes(fecha.getMinutes() + MINUTOS_FRACCION[fraccion[1].toLowerCase()]);
 
   // Quita conectores sueltos delante ("cada", "el", "a"…), hasta dos: "para el lunes".
   for (let i = 0; i < 2; i++) {
@@ -245,9 +317,17 @@ export function interpretar(
   let rrule: string | null = null;
   let due = fecha;
   if (repeticion) {
-    const diaDicho = resultado.start.isCertain("weekday") || resultado.start.isCertain("day");
-    const regla = completar(repeticion.regla, diaDicho ? fecha : ahora);
-    due = primeraOcurrencia(regla, ahora, has_time ? { h: fecha.getHours(), m: fecha.getMinutes() } : null);
+    const regla = completar(repeticion.regla, dia_dicho ? fecha : ahora);
+    if (regla.freq === "HOURLY") {
+      // "Cada 8 horas" necesita una hora de salida: la dicha o, si solo hay día, la de "mañana".
+      if (!has_time) fecha.setHours(opciones.horaManana.h, opciones.horaManana.m);
+      if (fecha <= ahora) due = primeraOcurrencia(regla, ahora, null);
+      has_time = hora_dicha = true;
+    } else {
+      // Con intervalo el día dicho es por el que se empieza a contar: "cada 3 días desde el lunes".
+      const desde = dia_dicho && (regla.cada ?? 1) > 1 && fecha > ahora ? inicioDelDia(fecha) : ahora;
+      due = primeraOcurrencia(regla, desde > ahora ? desde : ahora, has_time ? { h: fecha.getHours(), m: fecha.getMinutes() } : null);
+    }
     rrule = aRrule(regla);
   }
 
@@ -255,6 +335,8 @@ export function interpretar(
     title: limpiarTitulo(texto) || limpiarTitulo(entrada.replace(IMPORTANTES, " ")),
     due_at: aIsoUtc(due),
     has_time,
+    dia_dicho,
+    hora_dicha,
     important,
     insistent,
     rrule,
