@@ -19,7 +19,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-sql": "^2.7.0",
     "chrono-node": "^2.10.3",
-    "motion": "^15.0.2",
+    "motion": "^15.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
