@@ -27,6 +27,7 @@ Tauri 2 · React + TypeScript + Vite · SQLite · chrono-node · Motion · rrule
 ## Documentación
 
 - [Documento de producto](docs/producto.md): visión, alcance de la v1, flujos, modelo de datos, arquitectura, reglas de compatibilidad, metas y riesgos.
+- [Próximas versiones](docs/proximas-versiones.md): encargo detallado de la 0.5 (avisos) y la 0.6 (calendario, captura con contexto y cierre del día).
 
 ## Desarrollo
 
