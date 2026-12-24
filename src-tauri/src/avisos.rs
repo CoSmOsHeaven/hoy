@@ -1,4 +1,5 @@
-//! Avisos: notificaciones de macOS.
+//! Avisos con las notificaciones de macOS ("Avisos: de macOS" en Opciones). Los de Halo, en
+//! tarjeta.rs.
 //!
 //! Cada aviso lleva un único botón, Hecho: con más de una acción, macOS las mete en un
 //! menú "Opciones" y responder cuesta dos clics. Para posponer (+10 min, Mañana), un clic
@@ -28,6 +29,9 @@ struct AccionDeAviso {
     item_id: String,
 }
 
+/// Clic en el aviso: el panel se abre con ese elemento seleccionado.
+pub const ABRIR: &str = "abrir";
+
 /// Lo que el plugin informa cuando se hace clic en el aviso, no en una acción.
 const CLIC_EN_AVISO: &str = "tap";
 
@@ -51,21 +55,22 @@ pub fn registrar(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
             crate::bandeja::abrir_panel(&app);
         }
         if let Some(serde_json::Value::String(item_id)) = item {
-            let accion = AccionDeAviso {
-                accion: if es_clic {
-                    "abrir"
-                } else {
-                    pulsada.action_id()
-                }
-                .to_owned(),
-                item_id,
-            };
-            if let Err(e) = app.emit_to(VENTANA_PANEL, EVENTO_ACCION, accion) {
-                eprintln!("[avisos] no se pudo pasar la acción al panel: {e}");
-            }
+            let accion = if es_clic { ABRIR } else { pulsada.action_id() };
+            pasar_al_panel(&app, accion.to_owned(), item_id);
         }
     })?;
     Ok(())
+}
+
+/// Manda al panel lo que se ha respondido a un aviso; él lo aplica.
+pub fn pasar_al_panel<R: Runtime>(app: &AppHandle<R>, accion: String, item_id: String) {
+    if let Err(e) = app.emit_to(
+        VENTANA_PANEL,
+        EVENTO_ACCION,
+        AccionDeAviso { accion, item_id },
+    ) {
+        eprintln!("[avisos] no se pudo pasar la acción al panel: {e}");
+    }
 }
 
 /// Sonido del aviso: el que tengas elegido en macOS como sonido de alerta.

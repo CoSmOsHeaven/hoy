@@ -6,6 +6,7 @@
 //! minutos hasta que actúes. Luego duerme hasta el siguiente aviso, como mucho 30 s, o
 //! hasta que cambien los datos o las opciones.
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,6 +17,8 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use tauri::{AppHandle, Listener, Runtime};
 use tokio::sync::Notify;
 
+use crate::tarjeta::{self, Aviso};
+
 /// Opciones que usa el programador. Vienen de la tabla settings (las guarda la pantalla
 /// de Opciones con las claves de src/core/opciones.ts); si faltan, los valores por defecto.
 #[derive(Debug, PartialEq)]
@@ -24,6 +27,8 @@ pub(crate) struct Ajustes {
     hora_sin_hora: NaiveTime,
     /// Cada cuánto vuelve a avisar un elemento insistente.
     insistencia: TimeDelta,
+    /// Los avisos salen en la tarjeta de Halo; si no, como notificaciones de macOS.
+    avisos_de_halo: bool,
 }
 
 impl Default for Ajustes {
@@ -31,6 +36,7 @@ impl Default for Ajustes {
         Ajustes {
             hora_sin_hora: NaiveTime::from_hms_opt(9, 0, 0).expect("hora válida"),
             insistencia: TimeDelta::minutes(5),
+            avisos_de_halo: true,
         }
     }
 }
@@ -62,6 +68,7 @@ pub(crate) fn ajustes_desde(filas: &[(String, String)]) -> Ajustes {
                     ajustes.insistencia = TimeDelta::minutes(min);
                 }
             }
+            "avisos" => ajustes.avisos_de_halo = valor.trim() != "macos",
             _ => {}
         }
     }
@@ -192,6 +199,9 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
     let ahora = Utc::now();
     let tz = chrono::Local;
     let mut siguiente: Option<DateTime<Utc>> = None;
+    // El aviso que toca ahora de cada elemento, y los que hay que lanzar en esta pasada.
+    let mut vigentes: HashMap<String, Aviso> = HashMap::new();
+    let mut nuevos: Vec<Aviso> = Vec::new();
 
     for fila in filas {
         let id: String = fila.try_get("id")?;
@@ -220,19 +230,22 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
             continue;
         }
 
-        if debe_avisar(proximo, notified_at, insistencia, ahora, &tz) {
-            let title: String = fila.try_get("title")?;
-            let important: bool = fila.try_get("important")?;
-            lanzar(app, &id, &title, due_at, has_time, important, insistent);
-            sqlx::query(
-                "INSERT INTO avisos_lanzados (item_id, notified_at) VALUES ($1, $2)
-                 ON CONFLICT (item_id) DO UPDATE SET notified_at = excluded.notified_at",
-            )
-            .bind(&id)
-            .bind(ahora.to_rfc3339_opts(SecondsFormat::Millis, true))
-            .execute(bd)
-            .await?;
-            continue;
+        if proximo <= ahora {
+            let aviso = Aviso {
+                item_id: id.clone(),
+                titulo: fila.try_get("title")?,
+                cuando: describir(due_at, has_time, ahora, &tz),
+                importante: fila.try_get("important")?,
+                insistente: insistent,
+                momento: proximo,
+            };
+            vigentes.insert(id, aviso.clone());
+            if debe_avisar(proximo, notified_at, insistencia, ahora, &tz) {
+                nuevos.push(aviso);
+                // Si insiste, el siguiente se calcula desde este.
+                siguiente = antes(siguiente, insistencia.map(|cada| ahora + cada));
+                continue;
+            }
         }
         // Cuándo volver a mirar: su próximo aviso o, si es insistente, el siguiente recordatorio.
         let cuando = if proximo > ahora {
@@ -242,8 +255,25 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
                 .zip(notified_at)
                 .map(|(cada, ultimo)| ultimo + cada)
         };
-        if let Some(cuando) = cuando.filter(|c| *c > ahora) {
-            siguiente = Some(siguiente.map_or(cuando, |s| s.min(cuando)));
+        siguiente = antes(siguiente, cuando.filter(|c| *c > ahora));
+    }
+
+    // Primero se va lo que ya no toca (hecho, movido, pospuesto) y luego entra lo nuevo.
+    tarjeta::conciliar(app, &vigentes);
+    nuevos.sort_by_key(|a| a.momento);
+    for aviso in nuevos {
+        sqlx::query(
+            "INSERT INTO avisos_lanzados (item_id, notified_at) VALUES ($1, $2)
+             ON CONFLICT (item_id) DO UPDATE SET notified_at = excluded.notified_at",
+        )
+        .bind(&aviso.item_id)
+        .bind(ahora.to_rfc3339_opts(SecondsFormat::Millis, true))
+        .execute(bd)
+        .await?;
+        if ajustes.avisos_de_halo {
+            tarjeta::lanzar(app, aviso);
+        } else {
+            crate::avisos::lanzar(app, &aviso.item_id, &aviso.titulo, &cuerpo(&aviso));
         }
     }
 
@@ -296,32 +326,41 @@ fn fecha(texto: Option<String>) -> Option<DateTime<Utc>> {
         .map(|d| d.with_timezone(&Utc))
 }
 
-fn lanzar<R: Runtime>(
-    app: &AppHandle<R>,
-    id: &str,
-    title: &str,
+/// La más temprana de dos fechas que pueden faltar.
+fn antes(a: Option<DateTime<Utc>>, b: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
+    a.into_iter().chain(b).min()
+}
+
+/// Cuándo toca, para el aviso: "Hoy, 17:30", "Hoy" o "24/12, 10:00".
+fn describir<Tz: TimeZone>(
     due_at: DateTime<Utc>,
     has_time: bool,
-    important: bool,
-    insistent: bool,
-) {
-    let local = due_at.with_timezone(&chrono::Local);
-    let dia = if local.date_naive() == chrono::Local::now().date_naive() {
+    ahora: DateTime<Utc>,
+    tz: &Tz,
+) -> String {
+    let (local, hoy) = (
+        due_at.with_timezone(tz).naive_local(),
+        ahora.with_timezone(tz),
+    );
+    let dia = if local.date() == hoy.date_naive() {
         "Hoy".to_owned()
     } else {
         local.format("%d/%m").to_string()
     };
-    let cuando = if has_time {
+    if has_time {
         format!("{dia}, {}", local.format("%H:%M"))
     } else {
         dia
-    };
-    let cuerpo = match (insistent, important) {
-        (true, _) => format!("Insistente · {cuando}"),
-        (false, true) => format!("Importante · {cuando}"),
-        _ => cuando,
-    };
-    crate::avisos::lanzar(app, id, title, &cuerpo);
+    }
+}
+
+/// Texto de la notificación de macOS. En la tarjeta, lo importante y lo insistente son marcas.
+fn cuerpo(aviso: &Aviso) -> String {
+    match (aviso.insistente, aviso.importante) {
+        (true, _) => format!("Insistente · {}", aviso.cuando),
+        (false, true) => format!("Importante · {}", aviso.cuando),
+        _ => aviso.cuando.clone(),
+    }
 }
 
 #[cfg(test)]
@@ -510,17 +549,28 @@ mod tests {
     }
 
     #[test]
+    fn describe_cuando_toca() {
+        let ahora = utc("2026-12-10T11:00:00Z");
+        let texto = |due, has_time| describir(utc(due), has_time, ahora, &madrid());
+        assert_eq!(texto("2026-12-10T16:30:00Z", true), "Hoy, 17:30");
+        assert_eq!(texto("2026-12-09T23:00:00Z", false), "Hoy");
+        assert_eq!(texto("2026-12-09T18:00:00Z", true), "09/12, 19:00");
+    }
+
+    #[test]
     fn ajustes_desde_settings() {
         let filas = vec![
             ("hora_sin_hora".to_owned(), "08:30".to_owned()),
             ("insistencia_min".to_owned(), "10".to_owned()),
             ("atajo".to_owned(), "Alt+Space".to_owned()),
+            ("avisos".to_owned(), "macos".to_owned()),
         ];
         assert_eq!(
             ajustes_desde(&filas),
             Ajustes {
                 hora_sin_hora: NaiveTime::from_hms_opt(8, 30, 0).unwrap(),
                 insistencia: TimeDelta::minutes(10),
+                avisos_de_halo: false,
             }
         );
         let malas = vec![("insistencia_min".to_owned(), "0".to_owned())];

@@ -41,6 +41,19 @@ export function aManana(item: ConFecha, ahora: Date, hora: Hora): CambioDeFecha 
   return { due_at: aIsoUtc(manana), has_time: true, snoozed_until: null, ...recordarSerie(item) };
 }
 
+/** Hoy a otra hora ("Esta tarde" en el aviso). Se quita lo pospuesto. */
+export function aEstaHora(item: ConFecha, ahora: Date, hora: Hora): CambioDeFecha {
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), hora.h, hora.m);
+  return { due_at: aIsoUtc(hoy), has_time: true, snoozed_until: null, ...recordarSerie(item) };
+}
+
+/** Qué ofrece el aviso para dejarlo para luego hoy: la tarde, la noche si ya pasó, o nada. */
+export function masTardeHoy(ahora: Date, { horaTarde, horaNoche }: Opciones): "tarde" | "noche" | null {
+  const porLlegar = ({ h, m }: Hora) => h * 60 + m > ahora.getHours() * 60 + ahora.getMinutes();
+  if (porLlegar(horaTarde)) return "tarde";
+  return porLlegar(horaNoche) ? "noche" : null;
+}
+
 export interface Movimiento {
   campos: CambioDeFecha;
   /** Lo entendido, para enseñarlo antes de aceptar: "Viernes 11 dic, 17:30 · mañana". */

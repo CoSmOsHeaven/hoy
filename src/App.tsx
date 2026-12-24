@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MotionConfig } from "motion/react-sync";
+import Aviso from "./ventanas/Aviso";
 import Captura from "./ventanas/Captura";
 import Opciones from "./ventanas/Opciones";
 import Panel from "./ventanas/Panel";
@@ -12,6 +13,7 @@ const vistas: Record<string, () => React.JSX.Element> = {
   panel: Panel,
   captura: Captura,
   opciones: Opciones,
+  aviso: Aviso,
 };
 
 export default function App() {

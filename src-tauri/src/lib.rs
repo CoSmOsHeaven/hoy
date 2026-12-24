@@ -4,9 +4,11 @@ mod avisos;
 mod bandeja;
 mod basedatos;
 mod captura;
+mod geometria;
 mod icono;
 mod opciones;
 mod programador;
+mod tarjeta;
 mod ventanas;
 mod vuelo;
 
@@ -37,7 +39,9 @@ pub fn run() {
             bandeja::cerrar_panel,
             bandeja::latir_icono,
             vuelo::volar_al_icono,
-            vuelo::terminar_vuelo
+            vuelo::terminar_vuelo,
+            tarjeta::tarjeta_actual,
+            tarjeta::responder_aviso
         ])
         .setup(|app| {
             // Sin icono en el Dock ni menú de app: vivimos solo en la barra de menú.
@@ -46,7 +50,7 @@ pub fn run() {
 
             app.manage(bandeja::CierrePorFoco::default());
             app.manage(bandeja::IconoActual::default());
-            app.manage(bandeja::RectIcono::default());
+            app.manage(tarjeta::Tarjeta::default());
             app.manage(captura::AtajoActual::default());
             captura::registrar_atajo(app.handle(), basedatos::leer_ajuste(app.handle(), "atajo"));
             bandeja::crear(app.handle())?;
@@ -63,6 +67,7 @@ pub fn run() {
                 }
             }
             vuelo::preparar(app.handle());
+            tarjeta::preparar(app.handle());
             Ok(())
         })
         .on_window_event(|ventana, evento| {

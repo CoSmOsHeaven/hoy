@@ -20,8 +20,8 @@ import { deRrule, describirRepeticion } from "../core/repeticion";
 import { IconoNotas, IconoRepetir } from "./iconos";
 import Detalle from "./Detalle";
 import { repo, type Cambio } from "../data/repo";
-import type { Movimiento } from "../core/posponer";
-import { escucharAccionesDeAvisos } from "./accionesDeAvisos";
+import { aEstaHora, type Movimiento } from "../core/posponer";
+import { escucharAccionesDeAvisos, type AccionDeAviso } from "./accionesDeAvisos";
 import Amanecer from "./Amanecer";
 import Cielo from "./Cielo";
 import Halos from "./Halo";
@@ -116,8 +116,6 @@ export default function Panel() {
     const suscripciones = [
       repo.items.alCambiar(cargar),
       repo.opciones.alCambiar(cargar),
-      // El panel está siempre cargado (aunque oculto): aplica las acciones de los avisos.
-      escucharAccionesDeAvisos(setEnfocarId),
     ];
     return () => {
       suscripciones.forEach((s) => s.then((dejar) => dejar()));
@@ -296,6 +294,40 @@ export default function Panel() {
     },
     [hacer],
   );
+
+  /** Aplica lo respondido a un aviso, igual que con el teclado: ⌘Z también lo deshace. */
+  const responderAviso = useCallback(
+    async (accion: AccionDeAviso, id: string) => {
+      if (accion === "abrir") return setEnfocarId(id);
+      const item = await repo.items.obtener(id);
+      if (!item || item.completed_at || item.deleted_at) return; // ya resuelto por otro lado
+      switch (accion) {
+        case "hecho":
+          return alternarHecho(item);
+        case "posponer":
+          return hacer(item, `Pospuesta ${MINUTOS_AL_POSPONER} min`, repo.items.posponer(id, MINUTOS_AL_POSPONER));
+        case "manana":
+          return hacer(item, "Movida a mañana", repo.items.aManana(id));
+        case "tarde":
+        case "noche": {
+          const { horaTarde, horaNoche } = await repo.opciones.leer();
+          const campos = aEstaHora(item, new Date(), accion === "tarde" ? horaTarde : horaNoche);
+          return hacer(item, `Movida a esta ${accion}`, repo.items.mover(id, campos));
+        }
+      }
+    },
+    [alternarHecho, hacer],
+  );
+
+  // El panel está siempre cargado, aunque no se vea: por eso las aplica él.
+  useEffect(() => {
+    const escucha = escucharAccionesDeAvisos((accion, id) => {
+      responderAviso(accion, id)?.catch((e) => console.error(`No se pudo responder al aviso (${accion}):`, e));
+    });
+    return () => {
+      escucha.then((dejar) => dejar());
+    };
+  }, [responderAviso]);
 
   /** En Hechas, Espacio (o el círculo) reabre: vuelve a su sitio entre lo pendiente. */
   const alternar = useCallback(

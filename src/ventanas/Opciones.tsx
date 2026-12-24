@@ -4,7 +4,7 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react-sync";
 import { atajoDesdePulsacion, teclasDeAtajo } from "../core/atajos";
-import { escribirHora, leerHora, OPCIONES_POR_DEFECTO, type Opciones as TipoOpciones, type Tema } from "../core/opciones";
+import { escribirHora, leerHora, OPCIONES_POR_DEFECTO, type Avisos, type Opciones as TipoOpciones, type Tema } from "../core/opciones";
 import { repo } from "../data/repo";
 
 type Estado = { tipo: "guardado" } | { tipo: "error"; texto: string } | null;
@@ -136,6 +136,15 @@ export default function Opciones() {
           </span>
         </Opcion>
 
+        <Opcion titulo="Avisos" ayuda="Los de Halo se responden con un clic, y se ven aunque tengas un modo de concentración.">
+          <Segmentos<Avisos>
+            id="avisos"
+            valor={opciones.avisos}
+            nombres={{ halo: "De Halo", macos: "De macOS" }}
+            alElegir={(avisos) => guardar({ ...opciones, avisos })}
+          />
+        </Opcion>
+
         <Opcion titulo="Atajo para capturar" ayuda={grabando ? "Pulsa la combinación nueva (Esc cancela)." : "Haz clic y pulsa la combinación nueva."}>
           <button
             className={grabando ? "grabador grabando" : "grabador"}
@@ -153,22 +162,12 @@ export default function Opciones() {
         </Opcion>
 
         <Opcion titulo="Apariencia" ayuda="Igual que el sistema, o siempre clara u oscura.">
-          <div className="segmentos" role="radiogroup">
-            {(["sistema", "claro", "oscuro"] as Tema[]).map((t) => (
-              <button
-                key={t}
-                role="radio"
-                aria-checked={opciones.tema === t}
-                className={opciones.tema === t ? "segmento activo" : "segmento"}
-                onClick={() => guardar({ ...opciones, tema: t })}
-              >
-                {opciones.tema === t && (
-                  <motion.span layoutId="segmento" className="segmento-fondo" transition={{ type: "spring", stiffness: 600, damping: 40 }} />
-                )}
-                <span className="segmento-texto">{{ sistema: "Sistema", claro: "Claro", oscuro: "Oscuro" }[t]}</span>
-              </button>
-            ))}
-          </div>
+          <Segmentos<Tema>
+            id="tema"
+            valor={opciones.tema}
+            nombres={{ sistema: "Sistema", claro: "Claro", oscuro: "Oscuro" }}
+            alElegir={(tema) => guardar({ ...opciones, tema })}
+          />
         </Opcion>
 
         <Opcion titulo="Abrir al iniciar sesión" ayuda="Halo arranca sola al encender el Mac.">
@@ -200,6 +199,34 @@ export default function Opciones() {
         </AnimatePresence>
       </footer>
     </main>
+  );
+}
+
+/** Selector segmentado: el fondo de la opción elegida se desliza. */
+function Segmentos<T extends string>(props: {
+  id: string;
+  valor: T;
+  nombres: Record<T, string>;
+  alElegir: (valor: T) => void;
+}) {
+  const { id, valor, nombres, alElegir } = props;
+  return (
+    <div className="segmentos" role="radiogroup">
+      {(Object.keys(nombres) as T[]).map((v) => (
+        <button
+          key={v}
+          role="radio"
+          aria-checked={valor === v}
+          className={valor === v ? "segmento activo" : "segmento"}
+          onClick={() => alElegir(v)}
+        >
+          {valor === v && (
+            <motion.span layoutId={`segmento-${id}`} className="segmento-fondo" transition={{ type: "spring", stiffness: 600, damping: 40 }} />
+          )}
+          <span className="segmento-texto">{nombres[v]}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

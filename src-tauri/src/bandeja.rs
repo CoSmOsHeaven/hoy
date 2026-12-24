@@ -12,8 +12,9 @@ use tauri::{
 use tauri_plugin_positioner::{Position, WindowExt};
 
 use crate::actualizaciones;
+use crate::geometria::{self, Zona};
 use crate::icono::{self, EstadoDelDia};
-use crate::ventanas;
+use crate::{tarjeta, ventanas};
 
 pub const VENTANA_PANEL: &str = "panel";
 
@@ -23,14 +24,6 @@ pub const VENTANA_PANEL: &str = "panel";
 #[derive(Default)]
 pub struct CierrePorFoco(Mutex<Option<Instant>>);
 
-/// Dónde está el icono en la barra (en píxeles de su pantalla), según el último evento.
-/// Sirve para abrir el panel debajo también cuando no viene de un clic (un aviso).
-#[derive(Default)]
-pub struct RectIcono(Mutex<Option<tauri::Rect>>);
-
-/// Separación mínima del panel con los bordes de la pantalla.
-const MARGEN_BORDE: f64 = 8.0;
-
 /// Un clic en el icono que llegue antes de este margen se toma como "cerrar".
 const MARGEN_CLIC_TRAS_CIERRE: Duration = Duration::from_millis(300);
 
@@ -39,6 +32,7 @@ const MARGEN_CLIC_TRAS_CIERRE: Duration = Duration::from_millis(300);
 pub fn al_perder_foco<R: Runtime>(panel: &tauri::Window<R>) {
     let _ = panel.hide();
     *panel.state::<CierrePorFoco>().0.lock().unwrap() = Some(Instant::now());
+    tarjeta::colocar(panel.app_handle());
 }
 
 /// Crea el icono de la bandeja. Clic izquierdo: abre o cierra el panel.
@@ -71,12 +65,6 @@ pub fn crear(app: &AppHandle) -> tauri::Result<()> {
         .on_tray_icon_event(|tray, event| {
             // El positioner necesita ver los eventos para saber dónde está el icono.
             tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
-            if let TrayIconEvent::Click { rect, .. }
-            | TrayIconEvent::Enter { rect, .. }
-            | TrayIconEvent::Move { rect, .. } = &event
-            {
-                *tray.app_handle().state::<RectIcono>().0.lock().unwrap() = Some(*rect);
-            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -106,6 +94,7 @@ fn alternar_panel(app: &AppHandle) {
         colocar_bajo_el_icono(app, &panel);
         ventanas::mostrar(&panel);
     }
+    tarjeta::colocar(app);
 }
 
 /// Abre el panel bajo el icono (p. ej. al hacer clic en un aviso).
@@ -113,54 +102,68 @@ pub fn abrir_panel(app: &AppHandle) {
     if let Some(panel) = app.get_webview_window(VENTANA_PANEL) {
         colocar_bajo_el_icono(app, &panel);
         ventanas::mostrar(&panel);
+        tarjeta::colocar(app);
     }
 }
 
-/// Dónde está el icono ahora mismo, en píxeles de su pantalla.
-pub fn rect_del_icono<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Rect> {
-    app.tray_by_id("principal")
-        .and_then(|icono| icono.rect().ok().flatten())
-        .or_else(|| *app.state::<RectIcono>().0.lock().unwrap())
+/// El anillo dentro de la barra de menú, en puntos: su hueco a lo ancho, y a lo alto la barra.
+///
+/// No vale el rectángulo del icono: con la cuenta atrás al lado se ensancha y su centro deja
+/// de ser el anillo. Se pregunta cada vez, porque al ensancharse también se desplaza.
+#[cfg(target_os = "macos")]
+pub fn anillo<R: Runtime>(app: &AppHandle<R>) -> Option<Zona> {
+    use objc2::MainThreadMarker;
+    let icono = app.tray_by_id("principal")?;
+    let medido = icono.with_inner_tray_icon(|icono| {
+        let mtm = MainThreadMarker::new()?;
+        let boton = icono.ns_status_item()?.button(mtm)?;
+        let ventana = boton.window()?;
+        let marco = ventana.frame();
+        let imagen = boton.cell()?.imageRectForBounds(boton.bounds());
+        let imagen = boton.convertRect_toView(imagen, None);
+        let alto_principal = objc2_app_kit::NSScreen::screens(mtm)
+            .firstObject()?
+            .frame()
+            .size
+            .height;
+        Some(Zona {
+            x: marco.origin.x + imagen.origin.x,
+            y: alto_principal - marco.origin.y - marco.size.height,
+            ancho: imagen.size.width,
+            alto: marco.size.height,
+        })
+    });
+    medido.ok().flatten()
 }
 
-/// Centra el panel bajo el icono de la barra, sin salirse de su pantalla.
-///
-/// Se calcula en puntos (coordenadas lógicas), que en macOS son las mismas en todas las
-/// pantallas. El icono da su posición en píxeles de *su* pantalla: con un monitor externo
-/// a 1× y el portátil a 2×, el positioner mezclaba escalas y dejaba el panel fuera de la vista.
+#[cfg(not(target_os = "macos"))]
+pub fn anillo<R: Runtime>(_: &AppHandle<R>) -> Option<Zona> {
+    None
+}
+
+/// Alto del panel, en puntos, si está abierto: la tarjeta de los avisos se pone debajo.
+pub fn alto_si_abierto<R: Runtime>(app: &AppHandle<R>) -> Option<f64> {
+    let panel = app.get_webview_window(VENTANA_PANEL)?;
+    let escala = panel.scale_factor().ok()?;
+    let alto = panel.outer_size().ok()?.to_logical::<f64>(escala).height;
+    panel.is_visible().ok()?.then_some(alto)
+}
+
+/// Centra el panel bajo el anillo de la barra, sin salirse de su pantalla. Se calcula en
+/// puntos: con un monitor a 1× y el portátil a 2×, el positioner mezclaba escalas y dejaba el
+/// panel fuera de la vista.
 fn colocar_bajo_el_icono(app: &AppHandle, panel: &WebviewWindow) {
-    let rect = *app.state::<RectIcono>().0.lock().unwrap();
-    let posicion = rect.and_then(|rect| {
-        let pos = rect.position.to_physical::<f64>(1.0);
-        let tam = rect.size.to_physical::<f64>(1.0);
-        let ancho = panel
+    let posicion = anillo(app).and_then(|anillo| {
+        let pantalla = geometria::pantalla_de(anillo, &geometria::pantallas(app))?;
+        let tam = panel
             .outer_size()
             .ok()?
-            .to_logical::<f64>(panel.scale_factor().ok()?)
-            .width;
-        // La pantalla del icono es aquella en la que su posición, pasada a puntos con la
-        // escala de esa pantalla, cae dentro de ella.
-        app.available_monitors().ok()?.into_iter().find_map(|m| {
-            let escala = m.scale_factor();
-            let (mx, my) = (
-                m.position().x as f64 / escala,
-                m.position().y as f64 / escala,
-            );
-            let mw = m.size().width as f64 / escala;
-            let mh = m.size().height as f64 / escala;
-            let (x, y) = (pos.x / escala, pos.y / escala);
-            let dentro = x >= mx && x < mx + mw && y >= my && y < my + mh;
-            dentro.then(|| {
-                let centro = x + tam.width / escala / 2.0;
-                let x =
-                    (centro - ancho / 2.0).clamp(mx + MARGEN_BORDE, mx + mw - ancho - MARGEN_BORDE);
-                LogicalPosition::new(x, y + tam.height / escala)
-            })
-        })
+            .to_logical::<f64>(panel.scale_factor().ok()?);
+        Some(anillo.colgar(tam.width, tam.height, 0.0, pantalla))
     });
     match posicion {
         Some(p) => {
-            let _ = panel.set_position(p);
+            let _ = panel.set_position(LogicalPosition::new(p.x, p.y));
         }
         // Sin datos del icono (no debería pasar), el cálculo del positioner.
         None => {
@@ -174,6 +177,7 @@ fn colocar_bajo_el_icono(app: &AppHandle, panel: &WebviewWindow) {
 pub fn cerrar_panel<R: Runtime>(app: AppHandle<R>) {
     if let Some(panel) = app.get_webview_window(VENTANA_PANEL) {
         ventanas::ocultar(&app, &panel);
+        tarjeta::colocar(&app);
     }
 }
 

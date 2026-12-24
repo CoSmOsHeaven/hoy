@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OPCIONES_POR_DEFECTO } from "./opciones";
-import { aManana, mover, posponer, serieDe } from "./posponer";
+import { aEstaHora, aManana, masTardeHoy, mover, posponer, serieDe } from "./posponer";
 
 // TZ=Europe/Madrid. Jueves 10 dic 2026, 12:00.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -45,6 +45,28 @@ describe("aManana", () => {
     const dos = { ...una, ...aManana(una, new Date("2026-12-11T12:00:00+01:00"), nueve) };
     expect(dos.due_at).toBe(madrid("2026-12-12T09:00:00"));
     expect(serieDe(dos)).toEqual({ due_at: gimnasio.due_at, has_time: true });
+  });
+});
+
+describe("más tarde hoy, desde el aviso", () => {
+  const a = (hora: string) => masTardeHoy(new Date(`2026-12-10T${hora}:00+01:00`), OPCIONES_POR_DEFECTO);
+
+  it("la tarde, la noche si ya ha pasado, y luego nada", () => {
+    expect(a("09:00")).toBe("tarde");
+    expect(a("15:59")).toBe("tarde");
+    expect(a("16:00")).toBe("noche");
+    expect(a("21:00")).toBeNull();
+  });
+
+  it("pasa a hoy a esa hora, quita lo pospuesto y no rompe la serie", () => {
+    const ayer = item("2026-12-09T10:00:00", true, "FREQ=DAILY");
+    expect(aEstaHora(ayer, ahora, { h: 16, m: 0 })).toEqual({
+      due_at: madrid("2026-12-10T16:00:00"),
+      has_time: true,
+      snoozed_until: null,
+      series_due_at: ayer.due_at,
+      series_has_time: true,
+    });
   });
 });
 

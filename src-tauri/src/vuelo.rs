@@ -5,47 +5,15 @@
 //! viaja después. Aquí se coloca la ventana; la animación está en src/ventanas/Vuelo.tsx.
 
 use serde::Serialize;
-use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Monitor, Runtime, WebviewWindow,
-};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Runtime, WebviewWindow};
 
+use crate::geometria::{self, Punto, Zona};
 use crate::{bandeja, captura::VENTANA_CAPTURA, ventanas};
 
 pub const VENTANA_VUELO: &str = "vuelo";
 
 /// Evento con el que la ventana recibe de dónde a dónde va la luz.
 const EVENTO_VUELO: &str = "vuelo";
-
-/// Rectángulo en puntos (en macOS, las mismas coordenadas en todas las pantallas).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Zona {
-    x: f64,
-    y: f64,
-    ancho: f64,
-    alto: f64,
-}
-
-impl Zona {
-    fn de_monitor(m: &Monitor) -> Self {
-        let escala = m.scale_factor();
-        Self {
-            x: f64::from(m.position().x) / escala,
-            y: f64::from(m.position().y) / escala,
-            ancho: f64::from(m.size().width) / escala,
-            alto: f64::from(m.size().height) / escala,
-        }
-    }
-
-    fn contiene(&self, x: f64, y: f64) -> bool {
-        x >= self.x && x < self.x + self.ancho && y >= self.y && y < self.y + self.alto
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-struct Punto {
-    x: f64,
-    y: f64,
-}
 
 #[derive(Clone, Serialize)]
 struct DatosDelVuelo {
@@ -96,21 +64,9 @@ fn calcular<R: Runtime>(
     let escala = captura.scale_factor().ok()?;
     let pos = captura.outer_position().ok()?.to_logical::<f64>(escala);
 
-    let rect = bandeja::rect_del_icono(app)?;
-    let (rpos, rtam) = (
-        rect.position.to_physical::<f64>(1.0),
-        rect.size.to_physical::<f64>(1.0),
-    );
-    // La pantalla del icono: aquella en la que cae al pasar sus píxeles a puntos con su escala.
-    let hasta = app.available_monitors().ok()?.iter().find_map(|m| {
-        let (escala, zona) = (m.scale_factor(), Zona::de_monitor(m));
-        let icono = Punto {
-            x: (rpos.x + rtam.width / 2.0) / escala,
-            y: (rpos.y + rtam.height / 2.0) / escala,
-        };
-        zona.contiene(icono.x, icono.y)
-            .then(|| destino(icono, zona, pantalla))
-    })?;
+    let anillo_barra = bandeja::anillo(app)?;
+    let pantalla_icono = geometria::pantalla_de(anillo_barra, &geometria::pantallas(app))?;
+    let hasta = destino(anillo_barra.centro(), pantalla_icono, pantalla);
 
     let desde = Punto {
         x: pos.x - pantalla.x + anillo.x,

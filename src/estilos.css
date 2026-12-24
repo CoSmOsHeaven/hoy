@@ -1414,3 +1414,114 @@ textarea.detalle-notas::placeholder {
   margin: 0 0 0 4px;
   font-weight: 500;
 }
+
+/* ───────── Aviso (tarjeta bajo el icono de la barra) ───────── */
+
+.tarjeta {
+  --luz: var(--tiempo);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tarjeta.importante {
+  --luz: var(--acento);
+}
+
+/* De ancho fijo y centrado: mientras el panel se abre desde el icono, no se recoloca nada. */
+.tarjeta-contenido {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  height: 124px;
+  margin-left: -170px;
+  padding: 12px 14px 14px;
+}
+
+.tarjeta-luz {
+  position: absolute;
+  top: -70px;
+  left: 50%;
+  z-index: -1;
+  width: 300px;
+  height: 130px;
+  margin-left: -150px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--luz) 55%, transparent), transparent);
+}
+
+.tarjeta-texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 0;
+  text-align: left;
+}
+
+.tarjeta-titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tarjeta-cuando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.tarjeta-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--acento);
+}
+
+.tarjeta-mas {
+  margin-left: auto;
+}
+
+.tarjeta-botones {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tarjeta-botones button {
+  flex: 1;
+  padding: 6px 0;
+  border-radius: 9px;
+  background: var(--relleno-fuerte);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tarjeta-botones button:hover {
+  background: color-mix(in srgb, var(--texto) 16%, transparent);
+}
+
+.tarjeta-botones button:active {
+  transform: scale(0.96);
+}
+
+.tarjeta-botones .principal {
+  background: color-mix(in srgb, var(--luz) 22%, transparent);
+}
+
+.tarjeta-botones .principal:hover {
+  background: color-mix(in srgb, var(--luz) 34%, transparent);
+}

@@ -90,6 +90,30 @@
         "skipTaskbar": true,
         "transparent": true,
         "shadow": false
+      },
+      {
+        "label": "aviso",
+        "title": "Aviso",
+        "url": "index.html",
+        "width": 340,
+        "height": 124,
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "acceptFirstMouse": true,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "transparent": true,
+        "shadow": true,
+        "windowEffects": {
+          "effects": [
+            "liquidGlassRegular"
+          ],
+          "state": "active",
+          "radius": 16
+        }
       }
     ],
     "security": {

@@ -6,7 +6,8 @@
     "panel",
     "captura",
     "opciones",
-    "vuelo"
+    "vuelo",
+    "aviso"
   ],
   "permissions": [
     "core:default",

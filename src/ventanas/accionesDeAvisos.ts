@@ -1,22 +1,13 @@
-// Lo que llega de los avisos. Rust recibe la respuesta a la notificación y la reenvía al
-// panel, que la aplica aquí a través del repo (regla 6).
+// Lo que se responde a un aviso, en la tarjeta de Halo o en la notificación de macOS. Rust lo
+// reenvía al panel, que lo aplica a través del repo (regla 6) para que ⌘Z lo pueda deshacer.
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { repo } from "../data/repo";
 
-/** Lo que manda src-tauri/src/avisos.rs con el evento "accion-aviso". */
-interface AccionDeAviso {
-  /** "hecho": botón del aviso. "abrir": clic en el aviso (el panel ya se está abriendo). */
-  accion: "hecho" | "abrir";
-  item_id: string;
-}
+/** "abrir": clic en el aviso (el panel ya se está abriendo). El resto son sus botones. */
+export type AccionDeAviso = "abrir" | "hecho" | "posponer" | "tarde" | "noche" | "manana";
 
-/** Empieza a escuchar. `alAbrir` recibe el elemento del aviso pulsado. Devuelve cómo dejar de hacerlo. */
-export function escucharAccionesDeAvisos(alAbrir: (itemId: string) => void) {
-  return getCurrentWebviewWindow().listen<AccionDeAviso>("accion-aviso", ({ payload }) => {
-    const { accion, item_id } = payload;
-    if (accion === "abrir") return alAbrir(item_id);
-    if (accion === "hecho") {
-      repo.items.completar(item_id).catch((e) => console.error(`No se pudo completar ${item_id}:`, e));
-    }
-  });
+/** Empieza a escuchar lo que manda src-tauri/src/avisos.rs. Devuelve cómo dejar de hacerlo. */
+export function escucharAccionesDeAvisos(alResponder: (accion: AccionDeAviso, itemId: string) => void) {
+  return getCurrentWebviewWindow().listen<{ accion: AccionDeAviso; item_id: string }>("accion-aviso", ({ payload }) =>
+    alResponder(payload.accion, payload.item_id),
+  );
 }
