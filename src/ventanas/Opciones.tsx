@@ -145,6 +145,10 @@ export default function Opciones() {
           />
         </Opcion>
 
+        <Opcion titulo="Cuenta atrás en la barra" ayuda="«Dentista · 12 min» junto al icono en los últimos 15 minutos.">
+          <Interruptor activo={opciones.cuentaAtras} alCambiar={(cuentaAtras) => guardar({ ...opciones, cuentaAtras })} />
+        </Opcion>
+
         <Opcion titulo="Atajo para capturar" ayuda={grabando ? "Pulsa la combinación nueva (Esc cancela)." : "Haz clic y pulsa la combinación nueva."}>
           <button
             className={grabando ? "grabador grabando" : "grabador"}
@@ -171,15 +175,7 @@ export default function Opciones() {
         </Opcion>
 
         <Opcion titulo="Abrir al iniciar sesión" ayuda="Halo arranca sola al encender el Mac.">
-          <button
-            role="switch"
-            aria-checked={arranque === true}
-            className={arranque ? "interruptor activo" : "interruptor"}
-            disabled={arranque === null}
-            onClick={() => cambiarArranque(!arranque)}
-          >
-            <motion.span layout className="interruptor-bola" transition={{ type: "spring", stiffness: 600, damping: 35 }} />
-          </button>
+          <Interruptor activo={arranque} alCambiar={cambiarArranque} />
         </Opcion>
       </section>
 
@@ -227,6 +223,21 @@ function Segmentos<T extends string>(props: {
         </button>
       ))}
     </div>
+  );
+}
+
+/** `activo` null: aún no se sabe (no se puede tocar). */
+function Interruptor({ activo, alCambiar }: { activo: boolean | null; alCambiar: (activo: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={activo === true}
+      className={activo ? "interruptor activo" : "interruptor"}
+      disabled={activo === null}
+      onClick={() => alCambiar(!activo)}
+    >
+      <motion.span layout className="interruptor-bola" transition={{ type: "spring", stiffness: 600, damping: 35 }} />
+    </button>
   );
 }
 

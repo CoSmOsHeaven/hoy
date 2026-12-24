@@ -202,6 +202,26 @@ pub fn actualizar_icono<R: Runtime>(app: &AppHandle<R>, estado: EstadoDelDia) {
     }
 }
 
+/// Último texto puesto junto al icono (estado de la app).
+#[derive(Default)]
+pub struct CuentaActual(Mutex<Option<String>>);
+
+/// Cuenta atrás junto al icono (ver cuenta.rs). None la quita. Devuelve si ha cambiado.
+pub fn poner_cuenta<R: Runtime>(app: &AppHandle<R>, texto: Option<String>) -> bool {
+    let cuenta = app.state::<CuentaActual>();
+    let mut actual = cuenta.0.lock().unwrap();
+    if *actual == texto {
+        return false;
+    }
+    let puesto = app
+        .tray_by_id("principal")
+        .is_some_and(|tray| tray.set_title(texto.as_deref()).is_ok());
+    if puesto {
+        *actual = texto;
+    }
+    puesto
+}
+
 /// Fotogramas del latido y lo que dura cada uno (unos 400 ms en total).
 const FOTOGRAMAS_LATIDO: u32 = 12;
 const PAUSA_LATIDO: Duration = Duration::from_millis(33);

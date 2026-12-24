@@ -4,6 +4,7 @@ mod avisos;
 mod bandeja;
 mod basedatos;
 mod captura;
+mod cuenta;
 mod geometria;
 mod icono;
 mod opciones;
@@ -50,6 +51,7 @@ pub fn run() {
 
             app.manage(bandeja::CierrePorFoco::default());
             app.manage(bandeja::IconoActual::default());
+            app.manage(bandeja::CuentaActual::default());
             app.manage(tarjeta::Tarjeta::default());
             app.manage(captura::AtajoActual::default());
             captura::registrar_atajo(app.handle(), basedatos::leer_ajuste(app.handle(), "atajo"));

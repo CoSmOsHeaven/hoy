@@ -25,6 +25,8 @@ export interface Opciones {
   /** Cada cuántos minutos vuelve a avisar un elemento insistente. */
   insistenciaMin: number;
   avisos: Avisos;
+  /** "Dentista · 12 min" junto al icono de la barra, en los últimos 15 minutos. */
+  cuentaAtras: boolean;
   tema: Tema;
   /** Atajo global de captura, en el formato del plugin: "Alt+Space", "Cmd+Shift+KeyN"… */
   atajo: string;
@@ -37,6 +39,7 @@ export const OPCIONES_POR_DEFECTO: Opciones = {
   horaNoche: { h: 21, m: 0 },
   insistenciaMin: 5,
   avisos: "halo",
+  cuentaAtras: true,
   tema: "sistema",
   atajo: "Alt+Space",
 };
@@ -49,6 +52,7 @@ export const CLAVES = {
   horaNoche: "hora_noche",
   insistenciaMin: "insistencia_min",
   avisos: "avisos",
+  cuentaAtras: "cuenta_atras",
   tema: "tema",
   atajo: "atajo",
 } as const satisfies Record<keyof Opciones, string>;
@@ -77,6 +81,7 @@ export function opcionesDesdeAjustes(ajustes: Record<string, string>): Opciones 
     horaNoche: leerHora(ajustes[CLAVES.horaNoche] ?? "") ?? d.horaNoche,
     insistenciaMin: Number.isInteger(insistencia) && insistencia >= 1 ? insistencia : d.insistenciaMin,
     avisos: AVISOS.find((a) => a === ajustes[CLAVES.avisos]) ?? d.avisos,
+    cuentaAtras: { "0": false, "1": true }[ajustes[CLAVES.cuentaAtras]] ?? d.cuentaAtras,
     tema: TEMAS.find((t) => t === ajustes[CLAVES.tema]) ?? d.tema,
     atajo: ajustes[CLAVES.atajo]?.trim() || d.atajo,
   };
@@ -91,6 +96,7 @@ export function ajustesDesdeOpciones(o: Opciones): Record<string, string> {
     [CLAVES.horaNoche]: escribirHora(o.horaNoche),
     [CLAVES.insistenciaMin]: String(o.insistenciaMin),
     [CLAVES.avisos]: o.avisos,
+    [CLAVES.cuentaAtras]: o.cuentaAtras ? "1" : "0",
     [CLAVES.tema]: o.tema,
     [CLAVES.atajo]: o.atajo,
   };

@@ -17,6 +17,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use tauri::{AppHandle, Listener, Runtime};
 use tokio::sync::Notify;
 
+use crate::cuenta::{Cuenta, cuenta_atras};
 use crate::tarjeta::{self, Aviso};
 
 /// Opciones que usa el programador. Vienen de la tabla settings (las guarda la pantalla
@@ -29,6 +30,8 @@ pub(crate) struct Ajustes {
     insistencia: TimeDelta,
     /// Los avisos salen en la tarjeta de Halo; si no, como notificaciones de macOS.
     avisos_de_halo: bool,
+    /// "Dentista · 12 min" junto al icono.
+    cuenta_atras: bool,
 }
 
 impl Default for Ajustes {
@@ -37,6 +40,7 @@ impl Default for Ajustes {
             hora_sin_hora: NaiveTime::from_hms_opt(9, 0, 0).expect("hora válida"),
             insistencia: TimeDelta::minutes(5),
             avisos_de_halo: true,
+            cuenta_atras: true,
         }
     }
 }
@@ -44,6 +48,9 @@ impl Default for Ajustes {
 /// Lo máximo que duerme entre revisiones. En macOS el reloj de los temporizadores se
 /// para mientras el Mac duerme: con esperas cortas, al despertar se pone al día solo.
 const REVISION_MAXIMA: Duration = Duration::from_secs(30);
+
+/// Lo que tarda la barra de menú en recolocarse al cambiar el ancho del icono.
+const ASENTAR_BARRA: Duration = Duration::from_millis(150);
 
 /// Eventos que emite el repo (src/data/repo.ts) tras escribir.
 const EVENTO_CAMBIOS: &str = "items-cambiados";
@@ -68,6 +75,7 @@ pub(crate) fn ajustes_desde(filas: &[(String, String)]) -> Ajustes {
                     ajustes.insistencia = TimeDelta::minutes(min);
                 }
             }
+            "cuenta_atras" => ajustes.cuenta_atras = valor.trim() != "0",
             "avisos" => ajustes.avisos_de_halo = valor.trim() != "macos",
             _ => {}
         }
@@ -127,12 +135,7 @@ pub(crate) fn debe_avisar<Tz: TimeZone>(
     {
         return true;
     }
-    let hoy = ahora.with_timezone(tz).date_naive();
-    let inicio_de_hoy = tz
-        .from_local_datetime(&hoy.and_time(NaiveTime::MIN))
-        .earliest()
-        .map(|d| d.with_timezone(&Utc))
-        .unwrap_or(ahora);
+    let (inicio_de_hoy, _) = limites_de_hoy(ahora, tz);
     proximo <= ahora && proximo >= inicio_de_hoy && notified_at.is_none_or(|n| n < proximo)
 }
 
@@ -202,6 +205,8 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
     // El aviso que toca ahora de cada elemento, y los que hay que lanzar en esta pasada.
     let mut vigentes: HashMap<String, Aviso> = HashMap::new();
     let mut nuevos: Vec<Aviso> = Vec::new();
+    // Lo que tiene hora y está por llegar, para la cuenta atrás.
+    let mut con_hora: Vec<(DateTime<Utc>, String)> = Vec::new();
 
     for fila in filas {
         let id: String = fila.try_get("id")?;
@@ -228,6 +233,10 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
             cambiado,
         ) {
             continue;
+        }
+
+        if has_time && proximo > ahora {
+            con_hora.push((proximo, fila.try_get("title")?));
         }
 
         if proximo <= ahora {
@@ -258,6 +267,25 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
         siguiente = antes(siguiente, cuando.filter(|c| *c > ahora));
     }
 
+    let cuenta = if ajustes.cuenta_atras {
+        let (_, fin_de_hoy) = limites_de_hoy(ahora, &tz);
+        cuenta_atras(
+            con_hora
+                .iter()
+                .map(|(hora, titulo)| (*hora, titulo.as_str())),
+            ahora,
+            fin_de_hoy,
+        )
+    } else {
+        Cuenta::default()
+    };
+    if crate::bandeja::poner_cuenta(app, cuenta.texto) {
+        // macOS recoloca el icono un poco después: la tarjeta tiene que salir ya en su sitio.
+        tokio::time::sleep(ASENTAR_BARRA).await;
+        tarjeta::colocar(app);
+    }
+    siguiente = antes(siguiente, cuenta.cambia);
+
     // Primero se va lo que ya no toca (hecho, movido, pospuesto) y luego entra lo nuevo.
     tarjeta::conciliar(app, &vigentes);
     nuevos.sort_by_key(|a| a.momento);
@@ -287,12 +315,8 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
     Ok(espera.min(REVISION_MAXIMA))
 }
 
-/// Lo de hoy (con fecha hasta el final de hoy): cuánto está hecho y si hay atrasadas.
-async fn contar_el_dia<Tz: TimeZone>(
-    bd: &SqlitePool,
-    ahora: DateTime<Utc>,
-    tz: &Tz,
-) -> Result<crate::icono::EstadoDelDia, sqlx::Error> {
+/// Las dos medianoches de hoy, la primera incluida.
+fn limites_de_hoy<Tz: TimeZone>(ahora: DateTime<Utc>, tz: &Tz) -> (DateTime<Utc>, DateTime<Utc>) {
     let hoy = ahora.with_timezone(tz).date_naive();
     let medianoche = |dia: chrono::NaiveDate| {
         tz.from_local_datetime(&dia.and_time(NaiveTime::MIN))
@@ -300,8 +324,16 @@ async fn contar_el_dia<Tz: TimeZone>(
             .map(|d| d.with_timezone(&Utc))
             .unwrap_or(ahora)
     };
-    let inicio = medianoche(hoy);
-    let fin = medianoche(hoy.succ_opt().unwrap_or(hoy));
+    (medianoche(hoy), medianoche(hoy.succ_opt().unwrap_or(hoy)))
+}
+
+/// Lo de hoy (con fecha hasta el final de hoy): cuánto está hecho y si hay atrasadas.
+async fn contar_el_dia<Tz: TimeZone>(
+    bd: &SqlitePool,
+    ahora: DateTime<Utc>,
+    tz: &Tz,
+) -> Result<crate::icono::EstadoDelDia, sqlx::Error> {
+    let (inicio, fin) = limites_de_hoy(ahora, tz);
 
     // Los ISO 8601 en UTC con el mismo formato se ordenan bien como texto.
     let filas: Vec<(String, Option<String>)> = sqlx::query_as(
@@ -564,6 +596,7 @@ mod tests {
             ("insistencia_min".to_owned(), "10".to_owned()),
             ("atajo".to_owned(), "Alt+Space".to_owned()),
             ("avisos".to_owned(), "macos".to_owned()),
+            ("cuenta_atras".to_owned(), "0".to_owned()),
         ];
         assert_eq!(
             ajustes_desde(&filas),
@@ -571,6 +604,7 @@ mod tests {
                 hora_sin_hora: NaiveTime::from_hms_opt(8, 30, 0).unwrap(),
                 insistencia: TimeDelta::minutes(10),
                 avisos_de_halo: false,
+                cuenta_atras: false,
             }
         );
         let malas = vec![("insistencia_min".to_owned(), "0".to_owned())];
