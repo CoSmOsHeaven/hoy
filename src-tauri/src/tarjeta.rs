@@ -1,4 +1,4 @@
-//! El aviso propio: una tarjeta de cristal que sale bajo el icono de la barra.
+//! El aviso propio: una tarjeta de cristal que sale centrada arriba en la pantalla del Mac.
 //!
 //! Tiene que responder al primer clic sin quitarle el foco a la app en la que estás. Una
 //! ventana normal no puede: aunque no acepte el foco, un clic en ella activa Halo. Solo lo
@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::Notify;
 
 use crate::geometria::Zona;
-use crate::{avisos, bandeja, geometria};
+use crate::{avisos, bandeja};
 
 pub const VENTANA_AVISO: &str = "aviso";
 
@@ -218,8 +218,9 @@ fn cambiar<R: Runtime>(app: &AppHandle<R>, cambio: impl FnOnce(&mut Cola)) {
     }
 }
 
-/// Pone la tarjeta en su sitio (y la enseña si no se veía): bajo el icono o, con el panel
-/// abierto, debajo de él para no taparlo. Se llama también al abrir y cerrar el panel.
+/// Pone la tarjeta en su sitio (y la enseña si no se veía): centrada arriba en la pantalla del
+/// Mac, esté donde esté el icono. Si el panel abierto ocupa ese hueco, debajo de él. Se llama
+/// también al abrir y cerrar el panel.
 pub fn colocar<R: Runtime>(app: &AppHandle<R>) {
     let copia = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -228,29 +229,26 @@ pub fn colocar<R: Runtime>(app: &AppHandle<R>) {
         if tarjeta.cola.lock().unwrap().avisos.is_empty() {
             return;
         }
-        let pantallas = geometria::pantallas(&app);
-        let Some((anillo, pantalla)) = bandeja::anillo(&app)
-            .and_then(|a| Some((a, geometria::pantalla_de(a, &pantallas)?)))
-            // Sin icono a la vista (no debería pasar): arriba a la derecha.
-            .or_else(|| {
-                let p = *pantallas.first()?;
-                let esquina = Zona {
-                    x: p.x + p.ancho,
-                    y: p.y,
-                    ancho: 0.0,
-                    alto: 24.0,
-                };
-                Some((esquina, p))
-            })
-        else {
-            return;
-        };
-        let hueco = HUECO + bandeja::alto_si_abierto(&app).unwrap_or(0.0);
-        let zona = anillo.colgar(ANCHO, ALTO, hueco, pantalla);
-        *tarjeta.zona.lock().unwrap() = Some(zona);
         #[cfg(target_os = "macos")]
-        nativo::ensenar(zona, anillo);
+        if let Some((pantalla, barra)) = nativo::pantalla_del_mac() {
+            let zona = sitio(pantalla, barra, bandeja::zona_si_abierto(&app));
+            *tarjeta.zona.lock().unwrap() = Some(zona);
+            nativo::ensenar(zona);
+        }
     });
+}
+
+/// Hueco de la tarjeta en `pantalla`. `barra`: lo que ocupan arriba la barra de menú o el notch.
+fn sitio(pantalla: Zona, barra: f64, panel: Option<Zona>) -> Zona {
+    let techo = Zona {
+        alto: barra,
+        ..pantalla
+    };
+    let zona = techo.colgar(ANCHO, ALTO, HUECO, pantalla);
+    match panel.filter(|p| p.toca(&zona)) {
+        Some(p) => techo.colgar(ANCHO, ALTO, p.abajo() - techo.abajo() + HUECO, pantalla),
+        None => zona,
+    }
 }
 
 /// Lo que hay que pintar al cargar la ventana: un aviso puede llegar antes de que escuche.
@@ -342,7 +340,7 @@ mod nativo {
         static PANEL: RefCell<Option<Retained<PanelAviso>>> = const { RefCell::new(None) };
     }
 
-    /// Lo que tarda en abrirse desde el icono y en irse, en segundos.
+    /// Lo que tarda en abrirse y en irse, en segundos.
     const ABRIRSE: f64 = 0.3;
     const IRSE: f64 = 0.16;
     /// La tarjeta nace como una gota de este lado (el doble del radio de sus esquinas).
@@ -413,8 +411,54 @@ mod nativo {
         )
     }
 
-    /// La lleva a `zona`. Si no se veía, sale del anillo como una gota de luz y se abre.
-    pub fn ensenar(zona: Zona, anillo: Zona) {
+    /// La pantalla integrada del Mac y lo que ocupan arriba la barra de menú o el notch. Con la
+    /// tapa cerrada (o en un Mac de sobremesa), la principal.
+    pub fn pantalla_del_mac() -> Option<(Zona, f64)> {
+        let mtm = MainThreadMarker::new()?;
+        let pantallas = NSScreen::screens(mtm);
+        let alto_principal = alto_principal(mtm);
+        let medidas = pantallas.iter().map(|p| {
+            let (marco, libre) = (p.frame(), p.visibleFrame());
+            let arriba = marco.origin.y + marco.size.height;
+            let zona = Zona {
+                x: marco.origin.x,
+                y: alto_principal - arriba,
+                ancho: marco.size.width,
+                alto: marco.size.height,
+            };
+            let barra = (arriba - libre.origin.y - libre.size.height).max(p.safeAreaInsets().top);
+            (zona, barra)
+        });
+        let integrada = integrada();
+        let mut principal = None;
+        for (zona, barra) in medidas {
+            if integrada.is_some_and(|i| zona.contiene(i.x, i.y)) {
+                return Some((zona, barra));
+            }
+            principal = principal.or(Some((zona, barra)));
+        }
+        principal
+    }
+
+    /// Centro de la pantalla integrada, si está encendida.
+    fn integrada() -> Option<Punto> {
+        use objc2_core_graphics::{CGDisplayBounds, CGDisplayIsBuiltin, CGGetActiveDisplayList};
+        let mut ids = [0u32; 16];
+        let mut cuantas = 0u32;
+        // SAFETY: caben `ids.len()` pantallas y se leen solo las que dice que ha escrito.
+        unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut cuantas) };
+        let id = *ids[..cuantas as usize]
+            .iter()
+            .find(|id| CGDisplayIsBuiltin(**id))?;
+        let marco = CGDisplayBounds(id);
+        Some(Punto {
+            x: marco.origin.x + marco.size.width / 2.0,
+            y: marco.origin.y + marco.size.height / 2.0,
+        })
+    }
+
+    /// La lleva a `zona`. Si no se veía, sale del borde de arriba como una gota de luz y se abre.
+    pub fn ensenar(zona: Zona) {
         let Some(mtm) = MainThreadMarker::new() else {
             return;
         };
@@ -427,10 +471,9 @@ mod nativo {
                 panel.setFrame_display(destino, true);
                 panel.setAlphaValue(1.0);
             } else {
-                let c = anillo.centro();
                 let gota = Zona {
-                    x: c.x - GOTA / 2.0,
-                    y: c.y - GOTA / 2.0,
+                    x: zona.centro().x - GOTA / 2.0,
+                    y: zona.y - GOTA / 2.0,
                     ancho: GOTA,
                     alto: GOTA,
                 };
@@ -522,6 +565,31 @@ mod tests {
             .iter()
             .map(|a| (a.item_id.clone(), a.clone()))
             .collect()
+    }
+
+    #[test]
+    fn sale_centrada_arriba_y_no_tapa_el_panel() {
+        // El portátil, a la derecha y más abajo que la pantalla principal.
+        let mac = Zona {
+            x: 2560.0,
+            y: 400.0,
+            ancho: 1512.0,
+            alto: 982.0,
+        };
+        let panel = |x, y| Zona {
+            x,
+            y,
+            ancho: 360.0,
+            alto: 480.0,
+        };
+        let esta = |panel| {
+            let z = sitio(mac, 33.0, panel);
+            (z.x, z.y)
+        };
+        assert_eq!(esta(None), (3146.0, 439.0));
+        assert_eq!(esta(Some(panel(3300.0, 433.0))), (3146.0, 919.0)); // la pisa
+        assert_eq!(esta(Some(panel(3600.0, 433.0))), (3146.0, 439.0)); // al lado
+        assert_eq!(esta(Some(panel(800.0, 24.0))), (3146.0, 439.0)); // en la otra
     }
 
     #[test]

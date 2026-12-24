@@ -32,7 +32,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
 | Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora → sin fecha (tareas, bajo un separador). Lo importante va destacado dentro de cada grupo. |
 | Otras vistas | Próximos (fechas futuras) y Hechas (historial). Lo sin fecha no tiene vista propia: va al final de Hoy (se unificó con la antigua Bandeja tras H6). |
-| Avisos | Tarjeta de Halo bajo el icono de la barra, sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Avisos | Tarjeta de Halo centrada arriba en la pantalla del Mac (aunque haya otras), sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
 | Preaviso | "avisa 30 min antes": avisa dos veces, antes y a su hora. |
 | Cuenta atrás | En los últimos 15 minutos antes de algo con hora, junto al icono: "Dentista · 12 min". Se quita en Opciones. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
@@ -92,7 +92,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 ### Aviso
 
-1. A su hora, la luz del icono baja y se abre en una tarjeta de cristal con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco.
+1. A su hora, el icono late y arriba, en el centro de la pantalla del Mac, una gota de luz se abre en una tarjeta de cristal con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco.
 2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia. +10 min reprograma el aviso sin cambiar la fecha original. Todo se puede deshacer con `⌘Z` en el panel.
 3. Un clic en el título abre el panel con el elemento seleccionado.
 4. Varios a la vez: una sola tarjeta con el más antiguo y "y 2 más"; al responder, pasa al siguiente. Lo insistente espera detrás de lo normal, para no taparlo. Si se resuelve desde el panel, la tarjeta se va.

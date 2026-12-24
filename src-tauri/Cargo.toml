@@ -45,6 +45,6 @@ strip = true
 dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSWindow", "NSPanel", "NSResponder", "NSView", "NSColor", "NSEvent", "NSGraphics", "NSScreen", "NSWorkspace", "NSAccessibility", "NSHapticFeedback", "NSAnimation", "NSAnimationContext", "NSStatusItem", "NSStatusBarButton", "NSButton", "NSButtonCell", "NSActionCell", "NSCell", "NSControl", "objc2-core-foundation", "objc2-quartz-core"] }
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGDirectDisplay", "CGSession"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGDirectDisplay", "CGDisplayConfiguration", "CGError", "CGSession", "libc"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSArray", "NSDictionary", "NSGeometry", "NSString"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer"] }

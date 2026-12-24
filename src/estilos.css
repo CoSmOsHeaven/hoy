@@ -1415,7 +1415,7 @@ textarea.detalle-notas::placeholder {
   font-weight: 500;
 }
 
-/* ───────── Aviso (tarjeta bajo el icono de la barra) ───────── */
+/* ───────── Aviso (tarjeta centrada arriba) ───────── */
 
 .tarjeta {
   --luz: var(--tiempo);
@@ -1428,7 +1428,7 @@ textarea.detalle-notas::placeholder {
   --luz: var(--acento);
 }
 
-/* De ancho fijo y centrado: mientras el panel se abre desde el icono, no se recoloca nada. */
+/* De ancho fijo y centrado: mientras el panel se abre, no se recoloca nada. */
 .tarjeta-contenido {
   position: absolute;
   inset: 0 auto auto 50%;

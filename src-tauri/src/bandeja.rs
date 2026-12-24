@@ -141,12 +141,18 @@ pub fn anillo<R: Runtime>(_: &AppHandle<R>) -> Option<Zona> {
     None
 }
 
-/// Alto del panel, en puntos, si está abierto: la tarjeta de los avisos se pone debajo.
-pub fn alto_si_abierto<R: Runtime>(app: &AppHandle<R>) -> Option<f64> {
+/// Dónde está el panel, en puntos, si está abierto: la tarjeta de los avisos no debe taparlo.
+pub fn zona_si_abierto<R: Runtime>(app: &AppHandle<R>) -> Option<Zona> {
     let panel = app.get_webview_window(VENTANA_PANEL)?;
     let escala = panel.scale_factor().ok()?;
-    let alto = panel.outer_size().ok()?.to_logical::<f64>(escala).height;
-    panel.is_visible().ok()?.then_some(alto)
+    let pos = panel.outer_position().ok()?.to_logical::<f64>(escala);
+    let tam = panel.outer_size().ok()?.to_logical::<f64>(escala);
+    panel.is_visible().ok()?.then_some(Zona {
+        x: pos.x,
+        y: pos.y,
+        ancho: tam.width,
+        alto: tam.height,
+    })
 }
 
 /// Centra el panel bajo el anillo de la barra, sin salirse de su pantalla. Se calcula en
@@ -206,12 +212,12 @@ pub fn actualizar_icono<R: Runtime>(app: &AppHandle<R>, estado: EstadoDelDia) {
 #[derive(Default)]
 pub struct CuentaActual(Mutex<Option<String>>);
 
-/// Cuenta atrás junto al icono (ver cuenta.rs). None la quita. Devuelve si ha cambiado.
-pub fn poner_cuenta<R: Runtime>(app: &AppHandle<R>, texto: Option<String>) -> bool {
+/// Cuenta atrás junto al icono (ver cuenta.rs). None la quita.
+pub fn poner_cuenta<R: Runtime>(app: &AppHandle<R>, texto: Option<String>) {
     let cuenta = app.state::<CuentaActual>();
     let mut actual = cuenta.0.lock().unwrap();
     if *actual == texto {
-        return false;
+        return;
     }
     let puesto = app
         .tray_by_id("principal")
@@ -219,7 +225,6 @@ pub fn poner_cuenta<R: Runtime>(app: &AppHandle<R>, texto: Option<String>) -> bo
     if puesto {
         *actual = texto;
     }
-    puesto
 }
 
 /// Fotogramas del latido y lo que dura cada uno (unos 400 ms en total).

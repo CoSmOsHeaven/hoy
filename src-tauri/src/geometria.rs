@@ -44,6 +44,13 @@ impl Zona {
         self.y + self.alto
     }
 
+    pub fn toca(&self, otra: &Zona) -> bool {
+        self.x < otra.x + otra.ancho
+            && otra.x < self.x + self.ancho
+            && self.y < otra.abajo()
+            && otra.y < self.abajo()
+    }
+
     /// Zona de `ancho` × `alto` centrada bajo esta (el anillo), sin salirse de `pantalla`.
     pub fn colgar(&self, ancho: f64, alto: f64, hueco: f64, pantalla: Zona) -> Zona {
         let x = self.centro().x - ancho / 2.0;

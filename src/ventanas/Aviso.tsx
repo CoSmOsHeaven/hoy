@@ -57,7 +57,7 @@ export default function Aviso() {
           animate={{ opacity: 1, transition: { duration: 0.18 } }}
           exit={{ opacity: 0, transition: { duration: 0.08 } }}
         >
-          {/* La luz que baja del icono y se abre en tarjeta. */}
+          {/* La gota de luz que se abre en tarjeta. */}
           <motion.i
             className="tarjeta-luz"
             aria-hidden

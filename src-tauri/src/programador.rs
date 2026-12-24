@@ -49,9 +49,6 @@ impl Default for Ajustes {
 /// para mientras el Mac duerme: con esperas cortas, al despertar se pone al día solo.
 const REVISION_MAXIMA: Duration = Duration::from_secs(30);
 
-/// Lo que tarda la barra de menú en recolocarse al cambiar el ancho del icono.
-const ASENTAR_BARRA: Duration = Duration::from_millis(150);
-
 /// Eventos que emite el repo (src/data/repo.ts) tras escribir.
 const EVENTO_CAMBIOS: &str = "items-cambiados";
 const EVENTO_OPCIONES: &str = "opciones-cambiadas";
@@ -324,11 +321,7 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
     } else {
         Cuenta::default()
     };
-    if crate::bandeja::poner_cuenta(app, cuenta.texto) {
-        // macOS recoloca el icono un poco después: la tarjeta tiene que salir ya en su sitio.
-        tokio::time::sleep(ASENTAR_BARRA).await;
-        tarjeta::colocar(app);
-    }
+    crate::bandeja::poner_cuenta(app, cuenta.texto);
     siguiente = antes(siguiente, cuenta.cambia);
 
     // Primero se va lo que ya no toca (hecho, movido, pospuesto) y luego entra lo nuevo.
