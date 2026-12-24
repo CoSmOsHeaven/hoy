@@ -83,18 +83,14 @@ pub(crate) fn ajustes_desde(filas: &[(String, String)]) -> Ajustes {
     ajustes
 }
 
-/// Próximo aviso: `snoozed_until` si se pospuso; si no, `due_at`; y si no tiene hora,
-/// ese día (en la zona `tz`) a la hora por defecto.
-pub(crate) fn proximo_aviso<Tz: TimeZone>(
+/// Cuándo avisa si no se pospone: a su hora o, si no tiene, ese día (en la zona `tz`) a la
+/// hora por defecto.
+pub(crate) fn hora_del_aviso<Tz: TimeZone>(
     due_at: DateTime<Utc>,
     has_time: bool,
-    snoozed_until: Option<DateTime<Utc>>,
     tz: &Tz,
     hora_sin_hora: NaiveTime,
 ) -> Option<DateTime<Utc>> {
-    if let Some(pospuesto) = snoozed_until {
-        return Some(pospuesto);
-    }
     if has_time {
         return Some(due_at);
     }
@@ -114,6 +110,53 @@ pub(crate) fn llega_tarde(
     cambiado: Option<DateTime<Utc>>,
 ) -> bool {
     !has_time && !pospuesto && !insistente && cambiado.is_some_and(|c| c >= proximo)
+}
+
+/// Un momento en el que hay que avisar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Momento {
+    cuando: DateTime<Utc>,
+    /// Es anterior a su hora (preaviso, o pospuesto hasta antes de ella). No insiste.
+    previo: bool,
+}
+
+/// Los momentos en los que avisa algo, en orden. El que toca es el último que ya ha llegado.
+///
+/// Lo que tiene hora puede avisar dos veces: antes (`preaviso`, en minutos) y a su hora.
+/// Posponer mueve el aviso que toque: si se queda antes de su hora, el de la hora sigue ahí.
+/// `cambiado`: si el preaviso ya había pasado al apuntarlo o moverlo, solo avisa a su hora.
+pub(crate) fn momentos(
+    hora: DateTime<Utc>,
+    has_time: bool,
+    pospuesto: Option<DateTime<Utc>>,
+    preaviso: Option<TimeDelta>,
+    cambiado: Option<DateTime<Utc>>,
+    notified_at: Option<DateTime<Utc>>,
+) -> Vec<Momento> {
+    let previo = if pospuesto.is_some() {
+        pospuesto.filter(|p| has_time && *p < hora)
+    } else {
+        preaviso.filter(|_| has_time).map(|p| hora - p).filter(|p| {
+            let avisado = notified_at.is_some_and(|n| n >= *p);
+            avisado || cambiado.is_none_or(|c| c < *p)
+        })
+    };
+    let ultimo = if previo.is_none() {
+        pospuesto.unwrap_or(hora)
+    } else {
+        hora
+    };
+    previo
+        .map(|cuando| Momento {
+            cuando,
+            previo: true,
+        })
+        .into_iter()
+        .chain([Momento {
+            cuando: ultimo,
+            previo: false,
+        }])
+        .collect()
 }
 
 /// Se avisa si el aviso ya llegó, es de hoy (en `tz`) y no se avisó desde entonces.
@@ -192,7 +235,7 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
 
     let filas = sqlx::query(
         "SELECT i.id, i.title, i.due_at, i.has_time, i.important, i.insistent,
-                i.snoozed_until, i.updated_at, a.notified_at
+                i.snoozed_until, i.updated_at, i.remind_before_min, a.notified_at
          FROM items i LEFT JOIN avisos_lanzados a ON a.item_id = i.id
          WHERE i.deleted_at IS NULL AND i.completed_at IS NULL AND i.due_at IS NOT NULL",
     )
@@ -217,54 +260,56 @@ async fn revisar<R: Runtime>(app: &AppHandle<R>, bd: &SqlitePool) -> Result<Dura
         let snoozed_until = fecha(fila.try_get("snoozed_until")?);
         let notified_at = fecha(fila.try_get("notified_at")?);
         let insistent: bool = fila.try_get("insistent")?;
-        let insistencia = insistent.then_some(ajustes.insistencia);
-        let Some(proximo) =
-            proximo_aviso(due_at, has_time, snoozed_until, &tz, ajustes.hora_sin_hora)
-        else {
-            continue;
-        };
-
+        let preaviso: Option<i64> = fila.try_get("remind_before_min")?;
         let cambiado = fecha(fila.try_get("updated_at")?);
-        if llega_tarde(
-            proximo,
-            has_time,
-            snoozed_until.is_some(),
-            insistent,
-            cambiado,
-        ) {
+        let Some(hora) = hora_del_aviso(due_at, has_time, &tz, ajustes.hora_sin_hora) else {
+            continue;
+        };
+        if llega_tarde(hora, has_time, snoozed_until.is_some(), insistent, cambiado) {
             continue;
         }
+        let momentos = momentos(
+            hora,
+            has_time,
+            snoozed_until,
+            preaviso.map(TimeDelta::minutes),
+            cambiado,
+            notified_at,
+        );
 
-        if has_time && proximo > ahora {
-            con_hora.push((proximo, fila.try_get("title")?));
+        if let Some(ultimo) = momentos.last().filter(|m| has_time && m.cuando > ahora) {
+            con_hora.push((ultimo.cuando, fila.try_get("title")?));
         }
+        let por_llegar = momentos.iter().find(|m| m.cuando > ahora);
+        siguiente = antes(siguiente, por_llegar.map(|m| m.cuando));
 
-        if proximo <= ahora {
-            let aviso = Aviso {
-                item_id: id.clone(),
-                titulo: fila.try_get("title")?,
-                cuando: describir(due_at, has_time, ahora, &tz),
-                importante: fila.try_get("important")?,
-                insistente: insistent,
-                momento: proximo,
-            };
-            vigentes.insert(id, aviso.clone());
-            if debe_avisar(proximo, notified_at, insistencia, ahora, &tz) {
-                nuevos.push(aviso);
-                // Si insiste, el siguiente se calcula desde este.
-                siguiente = antes(siguiente, insistencia.map(|cada| ahora + cada));
-                continue;
-            }
-        }
-        // Cuándo volver a mirar: su próximo aviso o, si es insistente, el siguiente recordatorio.
-        let cuando = if proximo > ahora {
-            Some(proximo)
-        } else {
-            insistencia
-                .zip(notified_at)
-                .map(|(cada, ultimo)| ultimo + cada)
+        let Some(toca) = momentos.iter().rfind(|m| m.cuando <= ahora) else {
+            continue;
         };
-        siguiente = antes(siguiente, cuando.filter(|c| *c > ahora));
+        let insistencia = (insistent && !toca.previo).then_some(ajustes.insistencia);
+        let aviso = Aviso {
+            item_id: id.clone(),
+            titulo: fila.try_get("title")?,
+            cuando: if toca.previo {
+                describir_previo(due_at, ahora, &tz)
+            } else {
+                describir(due_at, has_time, ahora, &tz)
+            },
+            importante: fila.try_get("important")?,
+            insistente: insistencia.is_some(),
+            momento: toca.cuando,
+        };
+        vigentes.insert(id, aviso.clone());
+        let mut ultimo_aviso = notified_at;
+        if debe_avisar(toca.cuando, notified_at, insistencia, ahora, &tz) {
+            nuevos.push(aviso);
+            ultimo_aviso = Some(ahora);
+        }
+        // Si insiste, hay que volver cuando toque repetir.
+        let repite = insistencia
+            .zip(ultimo_aviso)
+            .map(|(cada, ultimo)| ultimo + cada);
+        siguiente = antes(siguiente, repite.filter(|c| *c > ahora));
     }
 
     let cuenta = if ajustes.cuenta_atras {
@@ -386,6 +431,28 @@ fn describir<Tz: TimeZone>(
     }
 }
 
+/// Cuánto falta, para un aviso previo: "En 30 min · 10:00" o, si es otro día, "Mañana, 10:00".
+fn describir_previo<Tz: TimeZone>(due_at: DateTime<Utc>, ahora: DateTime<Utc>, tz: &Tz) -> String {
+    let local = due_at.with_timezone(tz).naive_local();
+    let hoy = ahora.with_timezone(tz).date_naive();
+    let hora = local.format("%H:%M");
+    // Redondeado: el aviso sale unos milisegundos después de su momento.
+    let minutos = ((due_at - ahora).num_seconds() + 30) / 60;
+    if local.date() != hoy && minutos >= 12 * 60 {
+        return if Some(local.date()) == hoy.succ_opt() {
+            format!("Mañana, {hora}")
+        } else {
+            describir(due_at, true, ahora, tz)
+        };
+    }
+    let falta = match (minutos / 60, minutos % 60) {
+        (0, m) => format!("{} min", m.max(1)),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m} min"),
+    };
+    format!("En {falta} · {hora}")
+}
+
 /// Texto de la notificación de macOS. En la tarjeta, lo importante y lo insistente son marcas.
 fn cuerpo(aviso: &Aviso) -> String {
     match (aviso.insistente, aviso.importante) {
@@ -416,10 +483,7 @@ mod tests {
     #[test]
     fn con_hora_avisa_a_su_hora() {
         let due = utc("2026-12-10T09:30:00Z");
-        assert_eq!(
-            proximo_aviso(due, true, None, &madrid(), nueve()),
-            Some(due)
-        );
+        assert_eq!(hora_del_aviso(due, true, &madrid(), nueve()), Some(due));
     }
 
     #[test]
@@ -427,18 +491,133 @@ mod tests {
         // Medianoche del 11 en Madrid = 23:00 UTC del 10 → aviso el 11 a las 9:00 de Madrid.
         let due = utc("2026-12-10T23:00:00Z");
         assert_eq!(
-            proximo_aviso(due, false, None, &madrid(), nueve()),
+            hora_del_aviso(due, false, &madrid(), nueve()),
             Some(utc("2026-12-11T08:00:00Z"))
         );
     }
 
+    /// Momentos de algo a las 10:00: (hora UTC, si es previo).
+    fn de_las_diez(
+        pospuesto: Option<&str>,
+        preaviso: Option<i64>,
+        cambiado: &str,
+        avisado: Option<&str>,
+    ) -> Vec<(String, bool)> {
+        let el_dia = |hora: &str| utc(&format!("2026-12-10T{hora}:00Z"));
+        momentos(
+            el_dia("10:00"),
+            true,
+            pospuesto.map(el_dia),
+            preaviso.map(TimeDelta::minutes),
+            Some(el_dia(cambiado)),
+            avisado.map(el_dia),
+        )
+        .iter()
+        .map(|m| (m.cuando.format("%H:%M").to_string(), m.previo))
+        .collect()
+    }
+    fn son(horas: &[(&str, bool)]) -> Vec<(String, bool)> {
+        horas.iter().map(|(h, p)| ((*h).to_owned(), *p)).collect()
+    }
+
     #[test]
-    fn pospuesto_manda_sobre_la_fecha() {
-        let due = utc("2026-12-10T09:30:00Z");
-        let pospuesto = utc("2026-12-10T09:40:00Z");
+    fn con_preaviso_avisa_dos_veces() {
         assert_eq!(
-            proximo_aviso(due, true, Some(pospuesto), &madrid(), nueve()),
-            Some(pospuesto)
+            de_las_diez(None, None, "08:00", None),
+            son(&[("10:00", false)])
+        );
+        assert_eq!(
+            de_las_diez(None, Some(30), "08:00", None),
+            son(&[("09:30", true), ("10:00", false)])
+        );
+    }
+
+    #[test]
+    fn apuntado_despues_del_preaviso_solo_avisa_a_su_hora() {
+        assert_eq!(
+            de_las_diez(None, Some(30), "09:40", None),
+            son(&[("10:00", false)])
+        );
+        // Editar el título con el preaviso ya dado no cambia nada.
+        assert_eq!(
+            de_las_diez(None, Some(30), "09:40", Some("09:30")),
+            son(&[("09:30", true), ("10:00", false)])
+        );
+    }
+
+    #[test]
+    fn posponer_antes_de_su_hora_no_pierde_el_aviso_de_la_hora() {
+        assert_eq!(
+            de_las_diez(Some("09:41"), Some(30), "09:31", Some("09:30")),
+            son(&[("09:41", true), ("10:00", false)])
+        );
+        assert_eq!(
+            de_las_diez(Some("09:41"), None, "09:31", None),
+            son(&[("09:41", true), ("10:00", false)])
+        );
+    }
+
+    #[test]
+    fn posponer_despues_de_su_hora_lo_sustituye() {
+        assert_eq!(
+            de_las_diez(Some("10:11"), Some(30), "10:01", Some("10:00")),
+            son(&[("10:11", false)])
+        );
+    }
+
+    #[test]
+    fn sin_hora_no_hay_preaviso_y_lo_pospuesto_manda() {
+        let nueve = utc("2026-12-10T08:00:00Z");
+        let media = Some(TimeDelta::minutes(30));
+        let solo = |cuando| {
+            vec![Momento {
+                cuando,
+                previo: false,
+            }]
+        };
+        assert_eq!(momentos(nueve, false, None, media, None, None), solo(nueve));
+        let antes = utc("2026-12-10T07:10:00Z");
+        assert_eq!(
+            momentos(nueve, false, Some(antes), None, None, None),
+            solo(antes)
+        );
+    }
+
+    #[test]
+    fn el_de_la_hora_llega_aunque_ya_se_diera_el_preaviso() {
+        let (previo, hora) = (utc("2026-12-10T09:30:00Z"), utc("2026-12-10T10:00:00Z"));
+        let avisado = Some(utc("2026-12-10T09:30:00.050Z"));
+        assert!(debe_avisar(previo, None, None, previo, &madrid()));
+        assert!(!debe_avisar(
+            previo,
+            avisado,
+            None,
+            utc("2026-12-10T09:31:00Z"),
+            &madrid()
+        ));
+        // También si el Mac dormía a su hora y despierta más tarde.
+        assert!(debe_avisar(
+            hora,
+            avisado,
+            None,
+            utc("2026-12-10T10:20:00Z"),
+            &madrid()
+        ));
+    }
+
+    #[test]
+    fn describe_lo_que_falta() {
+        let texto = |ahora, due| describir_previo(utc(due), utc(ahora), &madrid());
+        let diez = "2026-12-10T09:00:00Z"; // las 10:00 de Madrid
+        assert_eq!(texto("2026-12-10T08:30:00.040Z", diez), "En 30 min · 10:00");
+        assert_eq!(texto("2026-12-10T08:00:00Z", diez), "En 1 h · 10:00");
+        assert_eq!(texto("2026-12-10T07:30:00Z", diez), "En 1 h 30 min · 10:00");
+        assert_eq!(texto("2026-12-09T09:00:00Z", diez), "Mañana, 10:00");
+        assert_eq!(texto("2026-12-08T09:00:00Z", diez), "10/12, 10:00");
+        // De 23:50 a 00:20: es otro día, pero está al caer.
+        assert_eq!(
+            texto("2026-12-09T22:50:00Z", "2026-12-09T23:20:00Z"),
+            "En 30 min · 00:20"
         );
     }
 

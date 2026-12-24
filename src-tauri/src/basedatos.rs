@@ -40,6 +40,12 @@ fn migraciones() -> Vec<Migration> {
             sql: include_str!("../migrations/004_series.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "preaviso",
+            sql: include_str!("../migrations/005_preaviso.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

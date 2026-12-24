@@ -22,6 +22,7 @@ function item(campos: Partial<Item>): Item {
     series_has_time: null,
     previous_id: null,
     snoozed_until: null,
+    remind_before_min: null,
     completed_at: null,
     created_at: `2026-12-01T00:00:${String(n).padStart(2, "0")}.000Z`,
     updated_at: "2026-12-01T00:00:00.000Z",

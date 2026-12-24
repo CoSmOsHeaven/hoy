@@ -15,6 +15,8 @@ export interface Item {
   /** Se repite: la ocurrencia de la que viene. */
   previous_id: string | null;
   snoozed_until: string | null;
+  /** Preaviso: avisa también estos minutos antes de su hora. Sin hora no cuenta. */
+  remind_before_min: number | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -23,4 +25,4 @@ export interface Item {
 
 /** Lo que se puede indicar al crear un elemento; el resto lo rellena la app. */
 export type NuevoItem = Pick<Item, "title"> &
-  Partial<Pick<Item, "notes" | "due_at" | "has_time" | "important" | "insistent" | "rrule" | "previous_id">>;
+  Partial<Pick<Item, "notes" | "due_at" | "has_time" | "important" | "insistent" | "rrule" | "previous_id" | "remind_before_min">>;

@@ -45,10 +45,10 @@ export default function Captura() {
 
   async function guardar(seguir: boolean) {
     if (!entendido) return;
-    const { title, due_at, has_time, important, insistent, rrule } = entendido;
+    const { title, due_at, has_time, important, insistent, rrule, remind_before_min } = entendido;
     const salida = anillo.current?.getBoundingClientRect();
     try {
-      await repo.items.crear({ title, due_at, has_time, important, insistent, rrule, notes: limpiarNotas(notas) });
+      await repo.items.crear({ title, due_at, has_time, important, insistent, rrule, remind_before_min, notes: limpiarNotas(notas) });
       setTexto("");
       setNotas("");
       setError(null);

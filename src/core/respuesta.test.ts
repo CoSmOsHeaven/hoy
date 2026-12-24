@@ -17,6 +17,9 @@ describe("responder", () => {
     ["entre semana correr", "Martes 22 dic · hoy · entre semana"],
     ["pagar el alquiler el 1 de cada mes", "Viernes 1 ene 2027 · en 10 días · cada mes, el 1"],
     ["el 15 de junio renovar el DNI", "Martes 15 jun 2027 · en 6 meses"],
+    ["mañana 10:00 dentista, avisa 30 min antes", "Miércoles 23 dic, 10:00 · mañana · avisa 30 min antes"],
+    ["hoy a las 12:20 dentista, avisa 30 min antes", "Martes 22 dic, 12:20 · en 20 min · avisa solo a su hora"],
+    ["el viernes dentista, avisa 30 min antes", "Viernes 25 dic · en 3 días · sin hora no hay preaviso"],
   ])("%s → %s", (texto, esperado) => {
     expect(responder(interpretar(texto, ahora), ahora).join(" · ")).toBe(esperado);
   });

@@ -15,6 +15,15 @@ describe("filaAItem", () => {
   });
 });
 
+describe("preaviso", () => {
+  it("es un número, o null si no hay (también en filas de antes de la 005)", () => {
+    const base = { id: "a", title: "t", tz: "UTC", created_at: "x", updated_at: "x" };
+    expect(filaAItem({ ...base, remind_before_min: 30 }).remind_before_min).toBe(30);
+    expect(filaAItem({ ...base, remind_before_min: null }).remind_before_min).toBeNull();
+    expect(filaAItem(base).remind_before_min).toBeNull();
+  });
+});
+
 describe("lectura de booleanos", () => {
   it("el texto 'false' que dejaba el plugin SQL no se lee como true", () => {
     const base = { id: "a", title: "t", tz: "UTC", created_at: "x", updated_at: "x" };

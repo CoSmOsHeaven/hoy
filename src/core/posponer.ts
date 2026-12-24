@@ -1,15 +1,15 @@
 // Cambiar cuándo toca algo: +10 min, Mañana y mover a cualquier fecha escrita.
-import { diasEntre } from "./formato";
+import { describirCuando, describirPreaviso, diasEntre } from "./formato";
 import { aIsoUtc } from "./fechas";
 import type { Item } from "./item";
-import { interpretar } from "./lenguaje";
+import { interpretar, minutosDePreaviso } from "./lenguaje";
 import type { Hora, Opciones } from "./opciones";
 import { aRrule, deRrule, primeraOcurrencia } from "./repeticion";
 import { responder } from "./respuesta";
 
 /** Lo que cambia al mover un elemento. */
 export type CambioDeFecha = Pick<Item, "due_at" | "has_time" | "snoozed_until" | "series_due_at" | "series_has_time"> &
-  Partial<Pick<Item, "rrule">>;
+  Partial<Pick<Item, "rrule" | "remind_before_min">>;
 
 type ConFecha = Pick<Item, "due_at" | "has_time" | "rrule" | "series_due_at" | "series_has_time">;
 
@@ -60,11 +60,13 @@ export interface Movimiento {
   respuesta: string[];
 }
 
+const QUITAR_PREAVISO = /^(?:sin|quitar(?: el)?) preaviso$/i;
 const QUITAR_FECHA = /^(?:sin|quitar(?: la)?) fecha$/i;
 
 /**
  * Mover con lenguaje natural (tecla R): "viernes", "a las 18", "en 2 horas", "cada martes", "sin fecha".
- * Lo que no se dice se mantiene: con solo el día, su hora; con solo la hora, su día si está por llegar.
+ * Lo que no se dice se mantiene: con solo el día, su hora; con solo la hora, su día si está por llegar;
+ * y el preaviso, salvo que se diga otro ("avisa 10 min antes") o "sin preaviso".
  * null si no se entiende o si sobra texto: es mejor no mover que mover a donde no era.
  */
 export function mover(item: ConFecha, entrada: string, ahora: Date, opciones: Opciones): Movimiento | null {
@@ -77,6 +79,8 @@ export function mover(item: ConFecha, entrada: string, ahora: Date, opciones: Op
   }
 
   const entendido = interpretar(texto, ahora, opciones);
+  const soloPreaviso = entendido.tramos.length === 1 && entendido.tramos[0].tipo === "preaviso" && !sobra(texto, entendido.tramos);
+  if (soloPreaviso || QUITAR_PREAVISO.test(texto)) return cambiarPreaviso(item, texto, ahora);
   if (!entendido.due_at || sobra(texto, entendido.tramos)) return null;
 
   let fecha = new Date(entendido.due_at);
@@ -108,16 +112,35 @@ export function mover(item: ConFecha, entrada: string, ahora: Date, opciones: Op
   }
 
   const due_at = aIsoUtc(fecha);
-  const respuesta = responder({ ...entendido, due_at, has_time, insistent: false }, ahora);
+  // Puede tener hora aunque aquí no se diga: "el lunes, avisa 10 min antes" mantiene la suya.
+  const pedido = minutosDePreaviso(texto);
+  const remind_before_min = has_time ? pedido : null;
+  const preaviso_sin_hora = pedido !== null && !has_time;
+  const preaviso = remind_before_min === null ? {} : { remind_before_min };
+  const respuesta = responder({ ...entendido, due_at, has_time, insistent: false, remind_before_min, preaviso_sin_hora }, ahora);
   if (regla) {
     return {
-      campos: { due_at, has_time, snoozed_until: null, series_due_at: null, series_has_time: null, rrule: aRrule(regla) },
+      campos: { due_at, has_time, snoozed_until: null, series_due_at: null, series_has_time: null, rrule: aRrule(regla), ...preaviso },
       respuesta,
     };
   }
   return {
-    campos: { due_at, has_time, snoozed_until: null, ...recordarSerie(item) },
+    campos: { due_at, has_time, snoozed_until: null, ...recordarSerie(item), ...preaviso },
     respuesta: item.rrule ? [...respuesta, "solo esta vez"] : respuesta,
+  };
+}
+
+/** Solo se ha dicho el preaviso: la fecha no se toca. Sin hora no hay desde dónde contar. */
+function cambiarPreaviso(item: ConFecha, texto: string, ahora: Date): Movimiento | null {
+  const { due_at, has_time, series_due_at, series_has_time } = item;
+  if (!due_at || !has_time) return null;
+  const remind_before_min = minutosDePreaviso(texto);
+  return {
+    campos: { due_at, has_time, series_due_at, series_has_time, snoozed_until: null, remind_before_min },
+    respuesta: [
+      describirCuando(due_at, has_time, ahora),
+      remind_before_min === null ? "sin preaviso" : `avisa ${describirPreaviso(remind_before_min)}`,
+    ],
   };
 }
 

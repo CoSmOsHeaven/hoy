@@ -31,6 +31,13 @@ export function describirCuando(due_at: string, has_time: boolean, ahora: Date):
   return has_time ? `${dia} ${horaLocal(due_at)}` : dia;
 }
 
+/** Antelación de un preaviso: "30 min antes", "1 h 30 min antes", "1 día antes". */
+export function describirPreaviso(minutos: number): string {
+  const [d, h, m] = [Math.floor(minutos / 1440), Math.floor((minutos % 1440) / 60), minutos % 60];
+  const partes = [d && (d === 1 ? "1 día" : `${d} días`), h && `${h} h`, m && `${m} min`];
+  return `${partes.filter(Boolean).join(" ")} antes`;
+}
+
 const formatoCabecera = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "short" });
 
 /** Cabecera del panel: "Jueves, 10 dic". */

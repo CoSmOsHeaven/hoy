@@ -115,6 +115,21 @@ describe("mover", () => {
     });
   });
 
+  it("el preaviso se mantiene si no se dice otro", () => {
+    expect(a(hoy1730, "viernes")!.campos).not.toHaveProperty("remind_before_min");
+    const m = a(hoy1730, "viernes, avisa 10 min antes")!;
+    expect(m.campos).toMatchObject({ due_at: madrid("2026-12-11T17:30:00"), remind_before_min: 10 });
+    expect(m.respuesta).toContain("avisa 10 min antes");
+  });
+
+  it("solo el preaviso no toca la fecha ni la serie", () => {
+    const gimnasio = item("2026-12-10T19:00:00", true, "FREQ=WEEKLY;BYDAY=TH");
+    const misma = { due_at: gimnasio.due_at, has_time: true, snoozed_until: null, series_due_at: null, series_has_time: null };
+    expect(a(gimnasio, "avisa una hora antes")).toEqual({ campos: { ...misma, remind_before_min: 60 }, respuesta: ["Hoy 19:00", "avisa 1 h antes"] });
+    expect(a(gimnasio, "sin preaviso")).toEqual({ campos: { ...misma, remind_before_min: null }, respuesta: ["Hoy 19:00", "sin preaviso"] });
+    expect(a(item("2026-12-10T00:00:00"), "avisa 10 min antes")).toBeNull();
+  });
+
   it("sin fecha", () => {
     expect(a(hoy1730, "sin fecha")).toMatchObject({ campos: { due_at: null, has_time: false, rrule: null } });
   });

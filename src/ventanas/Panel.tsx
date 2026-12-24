@@ -290,7 +290,9 @@ export default function Panel() {
   const mover = useCallback(
     (item: Item, { campos, respuesta }: Movimiento) => {
       setMoviendoId(null);
-      hacer(item, `Movida: ${respuesta[0]}`, repo.items.mover(item.id, campos));
+      // Si solo cambia el preaviso, no se ha movido nada.
+      const texto = campos.due_at === item.due_at ? respuesta.join(" · ") : `Movida: ${respuesta[0]}`;
+      hacer(item, texto, repo.items.mover(item.id, campos));
     },
     [hacer],
   );

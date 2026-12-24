@@ -1,7 +1,7 @@
 // La respuesta de la captura: lo que Halo ha entendido y no se ve en lo escrito.
 // "Lunes 28 dic, 09:00 · en 6 días · cada lunes".
 
-import { describirDia, diasEntre, horaLocal } from "./formato";
+import { describirDia, describirPreaviso, diasEntre, horaLocal } from "./formato";
 import type { Interpretacion } from "./lenguaje";
 import { deRrule, describirRepeticion } from "./repeticion";
 
@@ -44,6 +44,11 @@ export function responder(entendido: Interpretacion, ahora: Date): string[] {
   if (regla) {
     const repeticion = describirRepeticion(regla);
     partes.push(repeticion.charAt(0).toLocaleLowerCase("es") + repeticion.slice(1));
+  }
+  if (entendido.preaviso_sin_hora) partes.push("sin hora no hay preaviso");
+  else if (entendido.due_at && entendido.remind_before_min !== null) {
+    const preaviso = new Date(entendido.due_at).getTime() - entendido.remind_before_min * 60_000;
+    partes.push(preaviso > ahora.getTime() ? `avisa ${describirPreaviso(entendido.remind_before_min)}` : "avisa solo a su hora");
   }
   // Lo importante ya lo dicen el "!" y el anillo; que además insista, no.
   if (entendido.insistent) partes.push("insistirá");

@@ -10,7 +10,7 @@ import { aRrule, DIAS_ICAL, INTERVALO_MAXIMO, primeraOcurrencia, type DiaIcal, t
 export interface Tramo {
   inicio: number;
   fin: number;
-  tipo: "fecha" | "repeticion" | "importante";
+  tipo: "fecha" | "repeticion" | "preaviso" | "importante";
 }
 
 export interface Interpretacion {
@@ -27,6 +27,10 @@ export interface Interpretacion {
   insistent: boolean;
   /** Repetición en RRULE ("cada lunes" → "FREQ=WEEKLY;BYDAY=MO"); due_at es la primera ocurrencia. */
   rrule: string | null;
+  /** "Avisa 30 min antes": 30. Sin hora no hay desde dónde contar y se queda en null. */
+  remind_before_min: number | null;
+  /** Se ha pedido un preaviso, pero no hay hora: la respuesta lo dice. */
+  preaviso_sin_hora: boolean;
   /** Qué partes del texto se han entendido, en orden y sin solaparse (la captura las ilumina). */
   tramos: Tramo[];
 }
@@ -143,6 +147,45 @@ const REPETICIONES: [RegExp, (m: RegExpMatchArray) => ReglaParcial][] = [
   [patronDe(`cada\\s+semana|todas\\s+las\\s+semanas|semanalmente`), () => ({ freq: "WEEKLY", dias: null })],
 ];
 
+// ───────── Preaviso ─────────
+
+const MAS_NUMEROS: Record<string, number> = { una: 1, quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50 };
+const MINUTOS_DE: Record<string, number> = { m: 1, h: 60, d: 1440 };
+const ANTELACION = `(?:(?<frase>media\\s+hora|hora\\s+y\\s+media|un\\s+cuarto\\s+de\\s+hora)|(?<n>\\d{1,3}|${[...NUMEROS, ...Object.keys(MAS_NUMEROS)].join("|")})\\s*(?<unidad>min(?:utos?)?|h|horas?|d[ií]as?))`;
+const AVISA = "(?:av[ií]s(?:a|ar|e)(?:me)?(?:lo)?|recu[eé]rda(?:me)?(?:lo)?)";
+/**
+ * "avisa 30 min antes" (y "de", si sigue lo que hay que hacer: "avísame 10 min antes de la reunión").
+ * Sin "avisa" también vale, pero no con "de" detrás: "la pastilla media hora antes de comer" es el título.
+ */
+const PREAVISO = [
+  patronDe(`${AVISA}\\s+(?:con\\s+)?${ANTELACION}\\s+antes(?:\\s+(?:del|de(?:\\s+(?:la|el|los|las)(?!\\s+\\d))?)(?=\\s))?`),
+  patronDe(`${ANTELACION}\\s+antes(?!\\s+del?(?![\\p{L}\\d]))`),
+];
+
+const ES_ANTELACION = patronDe(`${ANTELACION}\\s+antes`);
+/** Un carácter que nadie escribe (uso privado de Unicode). */
+const TAPA = "\uE000";
+
+/** Busca el preaviso. `pedido`: lo dice con todas las letras ("avisa…"), no solo "10 min antes". */
+function buscarPreaviso(texto: string): { minutos: number; pedido: boolean; inicio: number; fin: number } | null {
+  for (const [i, patron] of PREAVISO.entries()) {
+    const m = texto.match(patron);
+    if (!m || m.index === undefined) continue;
+    const { frase, n = "", unidad = "" } = m.groups!;
+    let minutos: number;
+    if (frase) minutos = /^media/i.test(frase) ? 30 : /^hora/i.test(frase) ? 90 : 15;
+    else {
+      const t = n.toLowerCase();
+      minutos = (/^\d/.test(t) ? Number(t) : (MAS_NUMEROS[t] ?? NUMEROS.indexOf(t) + 1)) * MINUTOS_DE[unidad[0].toLowerCase()];
+    }
+    if (minutos > 0) return { minutos, pedido: i === 0, inicio: m.index, fin: m.index + m[0].length };
+  }
+  return null;
+}
+
+/** Los minutos del preaviso que se pide en un texto, haya hora o no. */
+export const minutosDePreaviso = (texto: string): number | null => buscarPreaviso(texto)?.minutos ?? null;
+
 /** Cambia un trozo por espacios: así lo que queda conserva su posición en el texto original. */
 const borrarTramo = (texto: string, inicio: number, fin: number) =>
   texto.slice(0, inicio) + " ".repeat(fin - inicio) + texto.slice(fin);
@@ -208,6 +251,35 @@ export function interpretar(
   ahora: Date,
   opciones: Opciones = OPCIONES_POR_DEFECTO,
 ): Interpretacion {
+  const preaviso = buscarPreaviso(entrada);
+  if (preaviso) {
+    // Primero fuera el preaviso: si no, "10 min antes" se confunde con una fecha.
+    const { minutos, pedido, inicio, fin } = preaviso;
+    const resto = interpretarSinPreaviso(borrarTramo(entrada, inicio, fin), ahora, opciones);
+    // "Llegar 10 min antes", sin fecha ni "avisa", es solo texto.
+    if (pedido || resto.due_at) {
+      return {
+        ...resto,
+        remind_before_min: resto.has_time ? minutos : null,
+        preaviso_sin_hora: !resto.has_time,
+        tramos: ordenarTramos(entrada, [...resto.tramos, { inicio, fin, tipo: "preaviso" }]),
+      };
+    }
+  }
+  // Lo que queda ("media hora antes de comer") es del título: se tapa para que chrono no vea
+  // en "10 min" un "dentro de 10 minutos".
+  const antelacion = entrada.match(ES_ANTELACION)?.[0] ?? "";
+  const tapado = antelacion ? entrada.replace(antelacion, TAPA.repeat(antelacion.length)) : entrada;
+  const resto = interpretarSinPreaviso(tapado, ahora, opciones);
+  const title = antelacion ? limpiarTitulo(resto.title.replace(TAPA.repeat(antelacion.length), antelacion)) : resto.title;
+  return { ...resto, title, remind_before_min: null, preaviso_sin_hora: false };
+}
+
+function interpretarSinPreaviso(
+  entrada: string,
+  ahora: Date,
+  opciones: Opciones,
+): Omit<Interpretacion, "remind_before_min" | "preaviso_sin_hora"> {
   const important = IMPORTANTE.test(entrada);
   const insistent = INSISTENTE.test(entrada);
   const tramos: Tramo[] = [...entrada.matchAll(IMPORTANTES)].map((m) => ({

@@ -44,7 +44,7 @@ Para desarrollar, usa otro identificador:
 npm run tauri dev -- --config '{"identifier":"com.rzubasti.hoy.dev"}'
 ```
 
-Aún no se ha probado: comprueba en el primer arranque que crea su propia carpeta en `~/Library/Application Support/` y que no toca la de `com.rzubasti.hoy`. El atajo global choca si hay otra copia de Halo abierta. Los permisos de macOS también van por identificador.
+Probado en la 0.5: crea su propia carpeta en `~/Library/Application Support/` y no toca la de `com.rzubasti.hoy`. El atajo global choca si hay otra copia de Halo abierta. Los permisos de macOS también van por identificador.
 
 ### Trabajar a la vez
 

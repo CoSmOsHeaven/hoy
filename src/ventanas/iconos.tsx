@@ -21,6 +21,14 @@ export function IconoCalendario() {
   );
 }
 
+export function IconoCampana() {
+  return (
+    <svg {...base}>
+      <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5M2.5 11.5h11M6.7 14h2.6" />
+    </svg>
+  );
+}
+
 export function IconoReloj() {
   return (
     <svg {...base}>

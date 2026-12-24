@@ -30,6 +30,7 @@ export function filaAItem(fila: Record<string, unknown>): Item {
     series_has_time: texto(fila.series_has_time) === null ? null : booleano(fila.series_has_time),
     previous_id: texto(fila.previous_id),
     snoozed_until: texto(fila.snoozed_until),
+    remind_before_min: texto(fila.remind_before_min) === null ? null : Number(fila.remind_before_min),
     completed_at: texto(fila.completed_at),
     created_at: String(fila.created_at),
     updated_at: String(fila.updated_at),

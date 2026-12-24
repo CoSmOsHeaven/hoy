@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describirAtraso, describirCuando, describirDia, describirDiaPasado } from "./formato";
+import { describirAtraso, describirCuando, describirDia, describirDiaPasado, describirPreaviso } from "./formato";
 
 // TZ=Europe/Madrid. Jueves 10 dic 2026, 12:00.
 const ahora = new Date("2026-12-10T12:00:00+01:00");
@@ -40,5 +40,17 @@ describe("describirAtraso", () => {
     expect(describirAtraso("2026-12-09T17:00:00.000Z", ahora)).toBe("ayer");
     expect(describirAtraso("2026-12-07T09:00:00.000Z", ahora)).toBe("lun");
     expect(describirAtraso("2026-11-28T09:00:00.000Z", ahora)).toBe("28 nov");
+  });
+});
+
+describe("describirPreaviso", () => {
+  it.each([
+    [30, "30 min antes"],
+    [60, "1 h antes"],
+    [90, "1 h 30 min antes"],
+    [1440, "1 día antes"],
+    [2880, "2 días antes"],
+  ])("%i", (minutos, texto) => {
+    expect(describirPreaviso(minutos)).toBe(texto);
   });
 });

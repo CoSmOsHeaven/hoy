@@ -205,6 +205,40 @@ describe("repetición", () => {
   });
 });
 
+describe("preaviso", () => {
+  // [texto, título, hora local, minutos antes]
+  it.each<[string, string, string, number]>([
+    ["dentista mañana a las 10, avisa 30 min antes", "Dentista", "2026-12-11T10:00", 30],
+    ["avísame 10 min antes de reunión mañana a las 10", "Reunión", "2026-12-11T10:00", 10],
+    ["avísame 10 min antes de la reunión mañana a las 10", "Reunión", "2026-12-11T10:00", 10],
+    ["avisa 2 horas antes del partido mañana a las 21", "Partido", "2026-12-11T21:00", 120],
+    ["mañana a las 10 dentista 15 minutos antes", "Dentista", "2026-12-11T10:00", 15],
+    ["mañana 10:00 dentista, media hora antes", "Dentista", "2026-12-11T10:00", 30],
+    ["dentista mañana 10:00 avisa una hora antes !", "Dentista", "2026-12-11T10:00", 60],
+    ["mañana 10:00 vuelo, avísame un día antes", "Vuelo", "2026-12-11T10:00", 1440],
+    ["mañana 10:00 vuelo avisa hora y media antes", "Vuelo", "2026-12-11T10:00", 90],
+    ["cada lunes 9:00 reunión, avisa 5 min antes", "Reunión", "2026-12-14T09:00", 5],
+    ["dentista mañana, avisa 30 min antes", "Dentista", "2026-12-11T09:00", 30],
+  ])("%s", (texto, title, local, minutos) => {
+    const r = interpretar(texto, ahora);
+    expect(r).toMatchObject({ title, has_time: true, remind_before_min: minutos, preaviso_sin_hora: false });
+    expect(r.due_at).toBe(new Date(`${local}:00+01:00`).toISOString());
+  });
+
+  it.each(["comprar pan, avisa 10 min antes", "el lunes comprar pan, avisa 10 min antes"])("sin hora no hay: %s", (texto) => {
+    expect(interpretar(texto, ahora)).toMatchObject({ title: "Comprar pan", remind_before_min: null, preaviso_sin_hora: true });
+  });
+
+  it.each([
+    ["llegar 10 min antes", "Llegar 10 min antes"],
+    ["10 min antes de comer, la pastilla", "10 min antes de comer, la pastilla"],
+    ["avisar a Ana mañana 10:00", "Avisar a Ana"],
+    ["la pastilla media hora antes de comer", "La pastilla media hora antes de comer"],
+  ])("no lo confunde: %s", (texto, title) => {
+    expect(interpretar(texto, ahora)).toMatchObject({ title, remind_before_min: null, preaviso_sin_hora: false });
+  });
+});
+
 describe("tramos entendidos (lo que ilumina la captura)", () => {
   it.each<[string, [string, string][]]>([
     ["comprar pilas", []],
@@ -214,6 +248,7 @@ describe("tramos entendidos (lo que ilumina la captura)", () => {
     ["cada lunes 9:00 reunión !!", [["repeticion", "cada lunes"], ["fecha", "9:00"], ["importante", "!!"]]],
     ["! pagar el alquiler el 1 de cada mes", [["importante", "!"], ["repeticion", "el 1 de cada mes"]]],
     ["llamar a Domingo", []],
+    ["dentista mañana a las 10, avisa 30 min antes", [["fecha", "mañana a las 10"], ["preaviso", "avisa 30 min antes"]]],
   ])("%s", (texto, esperado) => {
     const { tramos } = interpretar(texto, ahora);
     expect(tramos.map((t) => [t.tipo, texto.slice(t.inicio, t.fin)])).toEqual(esperado);

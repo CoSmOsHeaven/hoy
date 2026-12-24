@@ -17,6 +17,7 @@ const hecho = (id: string, completed_at: string, important = false): Item => ({
   series_has_time: null,
   previous_id: null,
   snoozed_until: null,
+  remind_before_min: null,
   completed_at: new Date(completed_at).toISOString(),
   created_at: "2026-12-01T00:00:00.000Z",
   updated_at: "2026-12-01T00:00:00.000Z",

@@ -101,6 +101,7 @@ export const repo = {
         series_has_time: null,
         previous_id: nuevo.previous_id ?? null,
         snoozed_until: null,
+        remind_before_min: nuevo.remind_before_min ?? null,
         completed_at: null,
         created_at: ahora,
         updated_at: ahora,
@@ -141,6 +142,7 @@ export const repo = {
         important: item.important,
         insistent: item.insistent,
         rrule: item.rrule,
+        remind_before_min: item.remind_before_min,
         previous_id: item.id,
       });
     },

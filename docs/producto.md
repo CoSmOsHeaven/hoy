@@ -32,7 +32,9 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
 | Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora → sin fecha (tareas, bajo un separador). Lo importante va destacado dentro de cada grupo. |
 | Otras vistas | Próximos (fechas futuras) y Hechas (historial). Lo sin fecha no tiene vista propia: va al final de Hoy (se unificó con la antigua Bandeja tras H6). |
-| Avisos | Notificación con un botón, Hecho; un clic en ella abre el panel para posponer (+10 min, Mañana). Modo insistente opcional por elemento: repite hasta que actúes. |
+| Avisos | Tarjeta de Halo bajo el icono de la barra, sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Preaviso | "avisa 30 min antes": avisa dos veces, antes y a su hora. |
+| Cuenta atrás | En los últimos 15 minutos antes de algo con hora, junto al icono: "Dentista · 12 min". Se quita en Opciones. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
 | Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
 | Repetición | Cada N horas, diaria, semanal (días concretos) y mensual, con intervalo si hace falta ("cada 2 semanas"), también en lenguaje natural ("cada lunes 9:00"). |
@@ -78,6 +80,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | `esta noche sacar la basura` | Hoy 21:00 (hora configurable para "esta noche") |
 | `a las 5 recoger al niño` | Las 17:00: de la 1 a las 6, sin más, es por la tarde. "De la mañana", "5am" o "05:00" para la madrugada |
 | `cada 2 semanas el lunes informe` | Lunes alternos (también "cada 3 días", "cada 2 meses el 15") |
+| `dentista mañana a las 10, avisa 30 min antes` | Mañana 10:00, con preaviso a las 9:30 (también "avísame 10 min antes de…", "media hora antes", "un día antes") |
 | `cada 8 horas antibiótico` | La primera dentro de 8 h; con "a las 14", a esa hora |
 
 ### Revisar el día
@@ -89,10 +92,13 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 ### Aviso
 
-1. A su hora salta la notificación con un botón, **Hecho**. macOS mete en un menú "Opciones" las notificaciones con más de una acción, y responder costaría dos clics; por eso +10 min y Mañana no van en la notificación.
-2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia.
-3. Un clic en la notificación abre el panel con el elemento seleccionado: `P` lo pospone 10 min (se reprograma el aviso; la fecha original no cambia) y `M` lo pasa a mañana a la hora de "mañana" de Opciones (9:00 por defecto).
-4. Si la ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
+1. A su hora, la luz del icono baja y se abre en una tarjeta de cristal con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco.
+2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia. +10 min reprograma el aviso sin cambiar la fecha original. Todo se puede deshacer con `⌘Z` en el panel.
+3. Un clic en el título abre el panel con el elemento seleccionado.
+4. Varios a la vez: una sola tarjeta con el más antiguo y "y 2 más"; al responder, pasa al siguiente. Si se resuelve desde el panel, la tarjeta se va.
+5. Lo normal se retira solo a los 20 s a la vista (con el ratón encima o la sesión bloqueada no corre el tiempo). No deja rastro en el Centro de notificaciones: el rastro es Hoy.
+6. La tarjeta se ve aunque haya un modo de concentración activo y al compartir pantalla. Para evitarlo, "Avisos: de macOS" en Opciones: notificación con un botón, Hecho (macOS esconde en un menú las que tienen más de uno), y un clic en ella abre el panel para `P` o `M`.
+7. Si lo ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
 
 ## Modelo de datos
 
@@ -115,6 +121,7 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 | `series_has_time` | booleano, opcional | Si esa fecha de la serie tenía hora. |
 | `previous_id` | UUID, opcional | Se repite: la ocurrencia de la que viene. |
 | `snoozed_until` | timestamp UTC, opcional | Próximo aviso si se pospuso. No cambia `due_at`. |
+| `remind_before_min` | entero, opcional | Preaviso: avisa también estos minutos antes de su hora. Lo hereda la siguiente ocurrencia. |
 | `completed_at` | timestamp UTC, opcional | Vacío = pendiente. |
 | `created_at` | timestamp UTC | Alta. |
 | `updated_at` | timestamp UTC | Se actualiza en cada cambio. La sincronización lo usa para saber qué cambió. |
@@ -122,7 +129,7 @@ Una tabla principal, `items`, guarda todos los elementos. Otra pequeña, `settin
 
 ### settings
 
-Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00) y de "esta noche" (21:00), intervalo de insistencia (5 min), atajo global.
+Pares clave-valor: hora por defecto para fechas sin hora (9:00), hora de "esta tarde" (16:00) y de "esta noche" (21:00), intervalo de insistencia (5 min), avisos (de Halo o de macOS), cuenta atrás (sí), atajo global.
 
 ### avisos_lanzados
 
@@ -135,8 +142,10 @@ Estado local de cada dispositivo, que no se sincroniza: `item_id` y `notified_at
 - **Mover algo que se repite** (`M` o `R`) cambia solo esa vez; la serie sigue igual. Para cambiar la serie se escribe la repetición nueva ("cada martes").
 - **Reabrir algo que se repite** borra la siguiente ocurrencia si está intacta. Si ya se tocó o se completó, la serie sigue por ella y lo reabierto deja de repetirse.
 - **Sin hora y apuntado o movido después de la hora por defecto**: ese día no avisa (salvo lo insistente), porque lo acabas de escribir.
-- **Próximo aviso** = `snoozed_until` si existe; si no, `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
-- **Se avisa** cuando el próximo aviso ya ha llegado, es de hoy y no se ha avisado desde entonces (`notified_at` anterior al próximo aviso). Lo de días anteriores no se avisa al arrancar: ya sale como atrasado en Hoy.
+- **Su hora** = `due_at`, o la fecha a la hora por defecto si `has_time` es falso.
+- **Momentos en los que avisa**: su hora y, si tiene preaviso, también esos minutos antes. Posponer cambia el que toque: hasta después de su hora la sustituye; hasta antes, sustituye al preaviso y el de su hora se mantiene.
+- **El preaviso** no insiste aunque el elemento sea insistente, y se salta si al apuntarlo o moverlo ya había pasado.
+- **Se avisa** cuando el último momento que ha llegado, es de hoy y no se ha avisado desde entonces (`notified_at` anterior a ese momento). Lo de días anteriores no se avisa al arrancar: ya sale como atrasado en Hoy.
 
 ## Arquitectura y stack
 
@@ -155,7 +164,7 @@ flowchart TB
   subgraph CORE["Núcleo · Rust (Tauri 2)"]
     db["SQLite"]
     sched["Programador de avisos"]
-    notif["Notificaciones macOS"]
+    notif["Tarjeta de Halo<br/>o notificación de macOS"]
   end
   UI --> logic
   UI --> repo

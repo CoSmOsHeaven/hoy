@@ -43,7 +43,12 @@ npm run typecheck   # TypeScript de la app, la config y los tests
 - **Atajo de captura:** `⌥Space` por defecto. Se cambia en Opciones (clic derecho en el icono → Opciones…, o ⌘, en el panel).
 - **Base de datos:** `~/Library/Application Support/com.rzubasti.hoy/hoy.db`. Las migraciones están en `src-tauri/migrations/` y se registran en `src-tauri/src/basedatos.rs`.
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). Las horas de "esta tarde" y "esta noche" están en `src/core/opciones.ts`.
-- **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Los tests de Rust se pasan con `cargo test` dentro de `src-tauri/`.
+- **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Salen en la tarjeta de Halo (`tarjeta.rs` y `src/ventanas/Aviso.tsx`) o como notificación de macOS (`avisos.rs`), según Opciones; lo que respondes lo aplica el panel.
+- **La tarjeta no quita el foco:** es un `NSPanel` no activable creado a mano, al que se muda el contenido de la ventana "aviso" de Tauri. Con una ventana normal, aunque sea `focusable: false`, el clic activa Halo.
+- **Cuenta atrás:** `src-tauri/src/cuenta.rs`. Con texto, el icono se ensancha: para colocar algo bajo el anillo, usa `bandeja::anillo`, no el rectángulo del icono.
+- **Preaviso:** "avisa 30 min antes" al capturar o con R; "sin preaviso" con R lo quita.
+- **Probar sin tocar tus datos:** la app de desarrollo comparte base de datos con la instalada. Con otro identificador usa su propia carpeta: `npm run tauri dev -- --config '{"identifier":"com.rzubasti.hoy.dev"}'`.
+- **Tests de Rust:** se pasan con `cargo test` dentro de `src-tauri/`.
 - **Capas:** `src/core/` es lógica en TypeScript puro y `src/data/repo.ts` es el único acceso a datos. `src/arquitectura.test.ts` vigila las dos reglas.
 - **Panel:** pestañas Hoy, Próximos y Hechas. Hoy incluye al final lo que no tiene fecha (las tareas).
   - ↑↓ moverse · Espacio hecho (en Hechas, reabrir) · P +10 min · M a mañana · R mover a otra fecha (escrita) · I importante · ⌫ borrar · ⌘Z deshacer.

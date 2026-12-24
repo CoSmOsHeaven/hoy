@@ -4,13 +4,13 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Item } from "../core/item";
-import { describirCuando, horaLocal } from "../core/formato";
+import { describirCuando, describirPreaviso, horaLocal } from "../core/formato";
 import { alternarCasilla, limpiarNotas } from "../core/notas";
 import { deRrule, describirRepeticion } from "../core/repeticion";
 import type { Movimiento } from "../core/posponer";
 import { repo } from "../data/repo";
 import Mover from "./Mover";
-import { IconoCalendario, IconoImportante, IconoRepetir, IconoReloj } from "./iconos";
+import { IconoCalendario, IconoCampana, IconoImportante, IconoRepetir, IconoReloj } from "./iconos";
 
 /** Tras dejar de escribir, se guarda a este ritmo (y siempre al salir). */
 const MS_AUTOGUARDADO = 500;
@@ -156,6 +156,11 @@ export default function Detalle({ item, ahora, alCerrar, alMover, alCambiarPesta
           {item.due_at && item.has_time ? <IconoReloj /> : <IconoCalendario />}{" "}
           {item.due_at ? describirCuando(item.due_at, item.has_time, ahora) : "Sin fecha"}
         </button>
+        {item.remind_before_min !== null && item.has_time && !item.completed_at && (
+          <span title="Avisa también antes de su hora. Se cambia escribiendo en la fecha: «avisa 10 min antes» o «sin preaviso».">
+            <IconoCampana /> {describirPreaviso(item.remind_before_min)}
+          </span>
+        )}
         {regla && (
           <span>
             <IconoRepetir /> {describirRepeticion(regla)}

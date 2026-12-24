@@ -136,7 +136,7 @@ export default function Opciones() {
           </span>
         </Opcion>
 
-        <Opcion titulo="Avisos" ayuda="Los de Halo se responden con un clic, y se ven aunque tengas un modo de concentración.">
+        <Opcion titulo="Avisos" ayuda="Los de Halo se ven también con un modo de concentración.">
           <Segmentos<Avisos>
             id="avisos"
             valor={opciones.avisos}
