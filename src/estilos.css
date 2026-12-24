@@ -1415,113 +1415,195 @@ textarea.detalle-notas::placeholder {
   font-weight: 500;
 }
 
-/* ───────── Aviso (tarjeta centrada arriba) ───────── */
+/* ───────── Aviso (la isla que crece desde la muesca) ───────── */
 
-.tarjeta {
-  --luz: var(--tiempo);
+/* Negra como la muesca, en claro y en oscuro. Sus medidas van con las de tarjeta.rs. */
+.isla {
+  --luz: #7db2ff;
   position: relative;
-  height: 100%;
+  margin: 0 auto;
+  color: #fff;
+}
+
+.isla.importante {
+  --luz: #ff8a3d;
+}
+
+.isla-fondo {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  background: #000;
 }
 
-.tarjeta.importante {
-  --luz: var(--acento);
-}
-
-/* De ancho fijo y centrado: mientras el panel se abre, no se recoloca nada. */
-.tarjeta-contenido {
+/* Un filo de luz, para que no se pierda sobre algo igual de negro. */
+.isla-fondo::after {
+  content: "";
   position: absolute;
-  inset: 0 auto auto 50%;
-  display: flex;
-  flex-direction: column;
-  width: 340px;
-  height: 124px;
-  margin-left: -170px;
-  padding: 12px 14px 14px;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+  pointer-events: none;
 }
 
-.tarjeta-luz {
+/* Las curvas que la unen al borde de la pantalla. */
+.isla-curva {
   position: absolute;
-  top: -70px;
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
+
+.isla-curva.izquierda {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
+}
+
+.isla-curva.derecha {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
+}
+
+/* De ancho fijo y centrado: mientras la isla se abre, no se recoloca nada. */
+.isla-contenido {
+  position: absolute;
+  top: 0;
   left: 50%;
-  z-index: -1;
-  width: 300px;
-  height: 130px;
-  margin-left: -150px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--luz) 55%, transparent), transparent);
+  width: 340px;
+  margin-left: -170px;
+  padding: 0 12px;
 }
 
-.tarjeta-texto {
-  flex: 1;
+/* A los lados de la muesca: el anillo y la hora. */
+.isla-cabecera {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  min-height: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b9b9c2;
+  font-variant-numeric: tabular-nums;
+}
+
+.isla-anillo {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke-width: 3;
+}
+
+.isla-anillo .pista {
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.isla-anillo .arco {
+  stroke: var(--luz);
+  stroke-dasharray: 1;
+}
+
+/* Lo que le queda a la vista: los 20 s de tarjeta.rs. */
+.isla-anillo .vaciar {
+  animation: isla-vaciar 20s linear forwards;
+}
+
+.isla-anillo .parada {
+  animation-play-state: paused;
+}
+
+.isla-anillo .insistir {
+  animation: isla-insistir 1.6s ease-in-out infinite;
+}
+
+.isla-anillo .hecho {
+  fill: var(--luz);
+  stroke: var(--luz);
+}
+
+.isla-anillo .tic {
+  stroke: #000;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes isla-vaciar {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes isla-insistir {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.isla-texto {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 1px 4px 12px;
   text-align: left;
 }
 
-.tarjeta-titulo {
+.isla-titulo {
   display: -webkit-box;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: 15px;
   font-weight: 650;
-  line-height: 1.25;
+  line-height: 19px;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.tarjeta-cuando {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.isla-detalle {
+  flex: none;
   font-size: 12px;
-  color: var(--suave);
+  color: #b9b9c2;
   font-variant-numeric: tabular-nums;
 }
 
-.tarjeta-marca {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-weight: 600;
-  color: var(--acento);
+.isla-detalle.marca {
+  font-weight: 650;
+  color: var(--luz);
 }
 
-.tarjeta-mas {
-  margin-left: auto;
-}
-
-.tarjeta-botones {
+.isla-botones {
   display: flex;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 5px;
+  height: 38px;
+  margin-top: -4px;
+  padding-bottom: 10px;
 }
 
-.tarjeta-botones button {
+.isla-botones button {
   flex: 1;
-  padding: 6px 0;
-  border-radius: 9px;
-  background: var(--relleno-fuerte);
+  border-radius: 14px;
+  background: #26262b;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.tarjeta-botones button:hover {
-  background: color-mix(in srgb, var(--texto) 16%, transparent);
+.isla-botones button:hover {
+  background: #3a3a41;
 }
 
-.tarjeta-botones button:active {
+.isla-botones button:active {
   transform: scale(0.96);
 }
 
-.tarjeta-botones .principal {
-  background: color-mix(in srgb, var(--luz) 22%, transparent);
+.isla-botones .principal {
+  background: var(--luz);
+  font-weight: 700;
+  color: #08101f;
 }
 
-.tarjeta-botones .principal:hover {
-  background: color-mix(in srgb, var(--luz) 34%, transparent);
+.isla-botones .principal:hover {
+  background: color-mix(in srgb, var(--luz) 82%, #fff);
 }

@@ -95,8 +95,8 @@
         "label": "aviso",
         "title": "Aviso",
         "url": "index.html",
-        "width": 340,
-        "height": 124,
+        "width": 360,
+        "height": 130,
         "visible": false,
         "focus": false,
         "focusable": false,
@@ -106,14 +106,7 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "transparent": true,
-        "shadow": true,
-        "windowEffects": {
-          "effects": [
-            "liquidGlassRegular"
-          ],
-          "state": "active",
-          "radius": 16
-        }
+        "shadow": false
       }
     ],
     "security": {

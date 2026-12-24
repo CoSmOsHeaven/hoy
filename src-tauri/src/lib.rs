@@ -42,6 +42,7 @@ pub fn run() {
             vuelo::volar_al_icono,
             vuelo::terminar_vuelo,
             tarjeta::tarjeta_actual,
+            tarjeta::tarjeta_forma,
             tarjeta::responder_aviso
         ])
         .setup(|app| {
@@ -62,9 +63,10 @@ pub fn run() {
             actualizaciones::arrancar(app.handle());
 
             // Esquinas redondeadas de verdad (ver ventanas::redondear).
+            // Ni el vuelo ni la isla del aviso: se dibujan solos y se les recortarían las puntas.
             #[cfg(target_os = "macos")]
             for (nombre, ventana) in app.webview_windows() {
-                if nombre != vuelo::VENTANA_VUELO {
+                if ![vuelo::VENTANA_VUELO, tarjeta::VENTANA_AVISO].contains(&nombre.as_str()) {
                     ventanas::redondear(&ventana);
                 }
             }

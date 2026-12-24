@@ -1,4 +1,5 @@
-//! El aviso propio: una tarjeta de cristal que sale centrada arriba en la pantalla del Mac.
+//! El aviso propio: una isla negra que crece desde la muesca de la pantalla del Mac. Sin muesca,
+//! flota centrada bajo la barra de menú.
 //!
 //! Tiene que responder al primer clic sin quitarle el foco a la app en la que estás. Una
 //! ventana normal no puede: aunque no acepte el foco, un clic en ella activa Halo. Solo lo
@@ -25,14 +26,23 @@ pub const VENTANA_AVISO: &str = "aviso";
 
 /// Evento con el que la ventana recibe lo que tiene que enseñar.
 const EVENTO_TARJETA: &str = "tarjeta";
+/// Evento con su forma: pegada a la muesca o flotando.
+const EVENTO_FORMA: &str = "tarjeta-forma";
+/// Evento con si el tiempo está parado: el anillo deja de vaciarse.
+const EVENTO_PARADA: &str = "tarjeta-parada";
 
-/// Tamaño en puntos. Debe coincidir con tauri.conf.json.
-const ANCHO: f64 = 340.0;
-const ALTO: f64 = 124.0;
+/// Tamaño en puntos del hueco de la isla, que se abre dentro (Aviso.tsx y estilos.css): su ancho
+/// lleva las curvas que la unen a la pantalla y su alto, el rebote al abrirse.
+const ANCHO: f64 = 360.0;
+/// Lo que hay bajo la cabecera (la franja de la muesca), con un título de dos líneas.
+const CUERPO: f64 = 98.0;
+/// Alto de la cabecera cuando flota.
+const CABECERA: f64 = 32.0;
 /// Hueco con la barra de menú, o con el panel si está abierto.
 const HUECO: f64 = 6.0;
 
-/// Lo normal se retira solo pasado este tiempo a la vista; se queda en Hoy.
+/// Lo normal se retira solo pasado este tiempo a la vista; se queda en Hoy. Es lo que tarda en
+/// vaciarse el anillo (estilos.css).
 const A_LA_VISTA: Duration = Duration::from_secs(20);
 const TIC: Duration = Duration::from_millis(500);
 
@@ -55,6 +65,15 @@ pub struct Aviso {
 pub struct Vista {
     aviso: Option<Aviso>,
     mas: usize,
+}
+
+/// De dónde sale la isla.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Forma {
+    /// Ancho de la muesca a la que va pegada. Sin ella, flota.
+    muesca: Option<f64>,
+    /// Alto de su cabecera.
+    cabecera: f64,
 }
 
 /// Los avisos sin responder. Solo se ve el primero: van del más antiguo al más nuevo, pero lo
@@ -150,6 +169,7 @@ pub struct Tarjeta {
     pintada: Mutex<Option<Vista>>,
     /// Dónde está la tarjeta, para saber si el ratón está encima.
     zona: Mutex<Option<Zona>>,
+    forma: Mutex<Option<Forma>>,
     /// Hay algo nuevo en la cola: el reloj vuelve a andar.
     despertar: Notify,
 }
@@ -163,6 +183,7 @@ pub fn preparar(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let tarjeta = app.state::<Tarjeta>();
+        let mut parada = false;
         loop {
             if tarjeta.cola.lock().unwrap().avisos.is_empty() {
                 tarjeta.despertar.notified().await;
@@ -170,7 +191,12 @@ pub fn preparar(app: &AppHandle) {
             }
             tokio::time::sleep(TIC).await;
             // Mientras lo miras (o si no puedes verlo, con la sesión bloqueada) no corre el tiempo.
-            if !raton_encima(&tarjeta) && !sesion_bloqueada() {
+            let ahora_parada = raton_encima(&tarjeta) || sesion_bloqueada();
+            if ahora_parada != parada {
+                parada = ahora_parada;
+                let _ = app.emit_to(VENTANA_AVISO, EVENTO_PARADA, parada);
+            }
+            if !parada {
                 cambiar(&app, |cola| cola.avanzar(TIC));
             }
         }
@@ -219,8 +245,8 @@ fn cambiar<R: Runtime>(app: &AppHandle<R>, cambio: impl FnOnce(&mut Cola)) {
 }
 
 /// Pone la tarjeta en su sitio (y la enseña si no se veía): centrada arriba en la pantalla del
-/// Mac, esté donde esté el icono. Si el panel abierto ocupa ese hueco, debajo de él. Se llama
-/// también al abrir y cerrar el panel.
+/// Mac, esté donde esté el icono. Si el panel abierto ocupa ese hueco, flota debajo de él. Se
+/// llama también al abrir y cerrar el panel.
 pub fn colocar<R: Runtime>(app: &AppHandle<R>) {
     let copia = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -230,31 +256,57 @@ pub fn colocar<R: Runtime>(app: &AppHandle<R>) {
             return;
         }
         #[cfg(target_os = "macos")]
-        if let Some((pantalla, barra)) = nativo::pantalla_del_mac() {
-            let zona = sitio(pantalla, barra, bandeja::zona_si_abierto(&app));
+        if let Some((pantalla, barra, muesca)) = nativo::pantalla_del_mac() {
+            let (zona, forma) = sitio(pantalla, barra, muesca, bandeja::zona_si_abierto(&app));
             *tarjeta.zona.lock().unwrap() = Some(zona);
+            *tarjeta.forma.lock().unwrap() = Some(forma);
+            let _ = app.emit_to(VENTANA_AVISO, EVENTO_FORMA, forma);
             nativo::ensenar(zona);
         }
     });
 }
 
-/// Hueco de la tarjeta en `pantalla`. `barra`: lo que ocupan arriba la barra de menú o el notch.
-fn sitio(pantalla: Zona, barra: f64, panel: Option<Zona>) -> Zona {
+/// Hueco de la tarjeta en `pantalla`. `barra`: lo que ocupan arriba la barra de menú o la muesca.
+fn sitio(pantalla: Zona, barra: f64, muesca: Option<f64>, panel: Option<Zona>) -> (Zona, Forma) {
+    if muesca.is_some() {
+        let zona = Zona {
+            x: pantalla.centro().x - ANCHO / 2.0,
+            y: pantalla.y,
+            ancho: ANCHO,
+            alto: barra + CUERPO,
+        };
+        if !panel.is_some_and(|p| p.toca(&zona)) {
+            let cabecera = barra;
+            return (zona, Forma { muesca, cabecera });
+        }
+    }
     let techo = Zona {
         alto: barra,
         ..pantalla
     };
-    let zona = techo.colgar(ANCHO, ALTO, HUECO, pantalla);
-    match panel.filter(|p| p.toca(&zona)) {
-        Some(p) => techo.colgar(ANCHO, ALTO, p.abajo() - techo.abajo() + HUECO, pantalla),
+    let alto = CABECERA + CUERPO;
+    let zona = techo.colgar(ANCHO, alto, HUECO, pantalla);
+    let zona = match panel.filter(|p| p.toca(&zona)) {
+        Some(p) => techo.colgar(ANCHO, alto, p.abajo() - techo.abajo() + HUECO, pantalla),
         None => zona,
-    }
+    };
+    let forma = Forma {
+        muesca: None,
+        cabecera: CABECERA,
+    };
+    (zona, forma)
 }
 
 /// Lo que hay que pintar al cargar la ventana: un aviso puede llegar antes de que escuche.
 #[tauri::command]
 pub fn tarjeta_actual(tarjeta: tauri::State<'_, Tarjeta>) -> Vista {
     tarjeta.cola.lock().unwrap().vista()
+}
+
+/// Su forma, si ya ha salido alguna vez.
+#[tauri::command]
+pub fn tarjeta_forma(tarjeta: tauri::State<'_, Tarjeta>) -> Option<Forma> {
+    *tarjeta.forma.lock().unwrap()
 }
 
 /// Un clic en la tarjeta. `accion`: "hecho", "posponer", "tarde", "noche", "manana" o "abrir".
@@ -303,14 +355,13 @@ fn sesion_bloqueada() -> bool {
 /// El panel de AppKit. Todo en el hilo principal, salvo `raton`.
 #[cfg(target_os = "macos")]
 mod nativo {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::time::Duration;
 
     use objc2::{MainThreadMarker, MainThreadOnly, msg_send, rc::Retained};
     use objc2_app_kit::{
-        NSAnimatablePropertyContainer, NSAnimationContext, NSBackingStoreType, NSColor, NSEvent,
-        NSPanel, NSScreen, NSStatusWindowLevel, NSView, NSWindow,
-        NSWindowCollectionBehavior as Espacios, NSWindowStyleMask, NSWorkspace,
+        NSBackingStoreType, NSColor, NSEvent, NSPanel, NSScreen, NSStatusWindowLevel, NSView,
+        NSWindow, NSWindowCollectionBehavior as Espacios, NSWindowStyleMask,
     };
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
@@ -338,13 +389,12 @@ mod nativo {
 
     thread_local! {
         static PANEL: RefCell<Option<Retained<PanelAviso>>> = const { RefCell::new(None) };
+        /// Cuántas veces se ha enseñado o escondido: quitarla tarde no vale si ha vuelto a salir.
+        static VEZ: Cell<u32> = const { Cell::new(0) };
     }
 
-    /// Lo que tarda en abrirse y en irse, en segundos.
-    const ABRIRSE: f64 = 0.3;
-    const IRSE: f64 = 0.16;
-    /// La tarjeta nace como una gota de este lado (el doble del radio de sus esquinas).
-    const GOTA: f64 = 32.0;
+    /// Lo que se le deja para decir lo respondido y recogerse antes de quitarla (Aviso.tsx).
+    const RECOGERSE: Duration = Duration::from_millis(1600);
 
     /// Crea el panel y muda a él el contenido de la ventana de Tauri.
     pub fn mudar(ventana: &NSWindow) {
@@ -370,7 +420,8 @@ mod nativo {
         panel.setContentView(Some(&contenido));
         panel.setOpaque(false);
         panel.setBackgroundColor(Some(&NSColor::clearColor()));
-        panel.setHasShadow(true);
+        // La isla cambia de forma dentro: la sombra de macOS se quedaría con la de antes.
+        panel.setHasShadow(false);
         panel.setLevel(NSStatusWindowLevel);
         // Al cerrar otras ventanas se oculta la app para devolver el foco: esta se queda.
         panel.setCanHide(false);
@@ -393,8 +444,11 @@ mod nativo {
         });
     }
 
-    fn sin_movimiento() -> bool {
-        NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+    fn otra_vez() -> u32 {
+        VEZ.with(|v| {
+            v.set(v.get().wrapping_add(1));
+            v.get()
+        })
     }
 
     /// Alto de la pantalla principal: AppKit cuenta desde su borde de abajo y hacia arriba.
@@ -411,9 +465,9 @@ mod nativo {
         )
     }
 
-    /// La pantalla integrada del Mac y lo que ocupan arriba la barra de menú o el notch. Con la
-    /// tapa cerrada (o en un Mac de sobremesa), la principal.
-    pub fn pantalla_del_mac() -> Option<(Zona, f64)> {
+    /// La pantalla integrada del Mac, lo que ocupan arriba la barra de menú o la muesca, y el
+    /// ancho de la muesca si tiene. Con la tapa cerrada (o en un Mac de sobremesa), la principal.
+    pub fn pantalla_del_mac() -> Option<(Zona, f64, Option<f64>)> {
         let mtm = MainThreadMarker::new()?;
         let pantallas = NSScreen::screens(mtm);
         let alto_principal = alto_principal(mtm);
@@ -427,15 +481,21 @@ mod nativo {
                 alto: marco.size.height,
             };
             let barra = (arriba - libre.origin.y - libre.size.height).max(p.safeAreaInsets().top);
-            (zona, barra)
+            // Lo que queda entre los dos trozos de barra que deja a sus lados.
+            let muesca = (p.safeAreaInsets().top > 0.0).then(|| {
+                marco.size.width
+                    - p.auxiliaryTopLeftArea().size.width
+                    - p.auxiliaryTopRightArea().size.width
+            });
+            (zona, barra, muesca)
         });
         let integrada = integrada();
         let mut principal = None;
-        for (zona, barra) in medidas {
+        for (zona, barra, muesca) in medidas {
             if integrada.is_some_and(|i| zona.contiene(i.x, i.y)) {
-                return Some((zona, barra));
+                return Some((zona, barra, muesca));
             }
-            principal = principal.or(Some((zona, barra)));
+            principal = principal.or(Some((zona, barra, muesca)));
         }
         principal
     }
@@ -457,67 +517,30 @@ mod nativo {
         })
     }
 
-    /// La lleva a `zona`. Si no se veía, sale del borde de arriba como una gota de luz y se abre.
+    /// La lleva a `zona`. Abrirse es cosa de la ventana (Aviso.tsx).
     pub fn ensenar(zona: Zona) {
         let Some(mtm) = MainThreadMarker::new() else {
             return;
         };
+        otra_vez();
         con_panel(|panel| {
-            let destino = rect(zona, mtm);
-            if panel.isVisible() && panel.alphaValue() > 0.0 {
-                panel.setFrame_display(destino, true);
-                panel.animator().setAlphaValue(1.0);
-            } else if sin_movimiento() {
-                panel.setFrame_display(destino, true);
-                panel.setAlphaValue(1.0);
-            } else {
-                let gota = Zona {
-                    x: zona.centro().x - GOTA / 2.0,
-                    y: zona.y - GOTA / 2.0,
-                    ancho: GOTA,
-                    alto: GOTA,
-                };
-                panel.setAlphaValue(0.0);
-                panel.setFrame_display(rect(gota, mtm), true);
-                NSAnimationContext::beginGrouping();
-                NSAnimationContext::currentContext().setDuration(ABRIRSE);
-                panel.animator().setAlphaValue(1.0);
-                panel.animator().setFrame_display(destino, true);
-                NSAnimationContext::endGrouping();
-            }
+            panel.setFrame_display(rect(zona, mtm), true);
+            panel.setIgnoresMouseEvents(false);
             // orderFront a secas no basta (Halo no está activa) y show() daría el foco.
             panel.orderFrontRegardless();
         });
-        // La sombra sigue la forma: se rehace cuando ya tiene la definitiva.
-        despues(ABRIRSE, || con_panel(|p| p.invalidateShadow()));
     }
 
+    /// Deja de recibir clics ya, y se quita cuando la isla se ha recogido.
     pub fn esconder() {
-        con_panel(|panel| {
-            NSAnimationContext::beginGrouping();
-            NSAnimationContext::currentContext().setDuration(if sin_movimiento() {
-                0.0
-            } else {
-                IRSE
-            });
-            panel.animator().setAlphaValue(0.0);
-            NSAnimationContext::endGrouping();
-        });
-        // Transparente seguiría recibiendo clics: se quita, salvo que haya vuelto a salir.
-        despues(IRSE, || {
-            con_panel(|p| {
-                if p.alphaValue() == 0.0 {
-                    p.orderOut(None);
+        let vez = otra_vez();
+        con_panel(|panel| panel.setIgnoresMouseEvents(true));
+        if let Ok(cuando) = dispatch2::DispatchTime::try_from(RECOGERSE) {
+            let _ = dispatch2::DispatchQueue::main().after(cuando, move || {
+                if VEZ.with(Cell::get) == vez {
+                    con_panel(|panel| panel.orderOut(None));
                 }
             });
-        });
-    }
-
-    /// Ejecuta `f` en el hilo principal pasados unos segundos (y un poco más).
-    fn despues(segundos: f64, f: impl FnOnce() + Send + 'static) {
-        let cuando = dispatch2::DispatchTime::try_from(Duration::from_secs_f64(segundos + 0.05));
-        if let Ok(cuando) = cuando {
-            let _ = dispatch2::DispatchQueue::main().after(cuando, f);
         }
     }
 
@@ -582,14 +605,25 @@ mod tests {
             ancho: 360.0,
             alto: 480.0,
         };
-        let esta = |panel| {
-            let z = sitio(mac, 33.0, panel);
-            (z.x, z.y)
+        let esta = |muesca, panel| {
+            let (z, f) = sitio(mac, 33.0, muesca, panel);
+            (z.x, z.y, z.alto, f.muesca)
         };
-        assert_eq!(esta(None), (3146.0, 439.0));
-        assert_eq!(esta(Some(panel(3300.0, 433.0))), (3146.0, 919.0)); // la pisa
-        assert_eq!(esta(Some(panel(3600.0, 433.0))), (3146.0, 439.0)); // al lado
-        assert_eq!(esta(Some(panel(800.0, 24.0))), (3146.0, 439.0)); // en la otra
+        // Sin muesca, flota bajo la barra.
+        let flota = |y| (3136.0, y, 130.0, None);
+        assert_eq!(esta(None, None), flota(439.0));
+        assert_eq!(esta(None, Some(panel(3300.0, 433.0))), flota(919.0)); // la pisa
+        assert_eq!(esta(None, Some(panel(3600.0, 433.0))), flota(439.0)); // al lado
+        assert_eq!(esta(None, Some(panel(800.0, 24.0))), flota(439.0)); // en la otra
+
+        // Con ella, pegada al borde de la pantalla, salvo que el panel esté en medio.
+        let muesca = Some(185.0);
+        assert_eq!(esta(muesca, None), (3136.0, 400.0, 131.0, muesca));
+        assert_eq!(
+            esta(muesca, Some(panel(3600.0, 433.0))),
+            (3136.0, 400.0, 131.0, muesca)
+        );
+        assert_eq!(esta(muesca, Some(panel(3300.0, 433.0))), flota(919.0));
     }
 
     #[test]

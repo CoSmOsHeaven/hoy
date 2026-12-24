@@ -32,7 +32,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
 | Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora → sin fecha (tareas, bajo un separador). Lo importante va destacado dentro de cada grupo. |
 | Otras vistas | Próximos (fechas futuras) y Hechas (historial). Lo sin fecha no tiene vista propia: va al final de Hoy (se unificó con la antigua Bandeja tras H6). |
-| Avisos | Tarjeta de Halo centrada arriba en la pantalla del Mac (aunque haya otras), sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Avisos | Isla negra que crece desde la muesca de la pantalla del Mac (aunque haya otras; sin muesca, flota bajo la barra de menú), sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
 | Preaviso | "avisa 30 min antes": avisa dos veces, antes y a su hora. |
 | Cuenta atrás | En los últimos 15 minutos antes de algo con hora, junto al icono: "Dentista · 12 min". Se quita en Opciones. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
@@ -92,11 +92,11 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 
 ### Aviso
 
-1. A su hora, el icono late y arriba, en el centro de la pantalla del Mac, una gota de luz se abre en una tarjeta de cristal con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco.
+1. A su hora, el icono late y la muesca de la pantalla del Mac crece en una isla negra con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco. Al responder dice un momento lo elegido ("Mañana, 9:00") y se recoge.
 2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia. +10 min reprograma el aviso sin cambiar la fecha original. Todo se puede deshacer con `⌘Z` en el panel.
 3. Un clic en el título abre el panel con el elemento seleccionado.
-4. Varios a la vez: una sola tarjeta con el más antiguo y "y 2 más"; al responder, pasa al siguiente. Lo insistente espera detrás de lo normal, para no taparlo. Si se resuelve desde el panel, la tarjeta se va.
-5. Lo normal se retira solo a los 20 s a la vista (con el ratón encima o la sesión bloqueada no corre el tiempo). No deja rastro en el Centro de notificaciones: el rastro es Hoy.
+4. Varios a la vez: una sola tarjeta con el más antiguo y "+2"; al responder, pasa al siguiente. Lo insistente espera detrás de lo normal, para no taparlo. Si se resuelve desde el panel, la tarjeta se va.
+5. Lo normal se retira solo a los 20 s a la vista, los que tarda en vaciarse su anillo (con el ratón encima o la sesión bloqueada no corre el tiempo). No deja rastro en el Centro de notificaciones: el rastro es Hoy.
 6. La tarjeta se ve aunque haya un modo de concentración activo y al compartir pantalla. Para evitarlo, "Avisos: de macOS" en Opciones: notificación con un botón, Hecho (macOS esconde en un menú las que tienen más de uno), y un clic en ella abre el panel para `P` o `M`.
 7. Si lo ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
 

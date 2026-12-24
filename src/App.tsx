@@ -22,13 +22,15 @@ export default function App() {
 }
 
 function Ventana() {
-  const Vista = vistas[getCurrentWindow().label];
+  const { label } = getCurrentWindow();
+  const Vista = vistas[label];
   const tinte = useTinte();
   useTema();
   // reducedMotion="user": si el sistema pide reducir movimiento, las animaciones se quitan.
   return (
     <MotionConfig reducedMotion="user">
-      <div className="ventana" style={{ backgroundColor: tinte }}>
+      {/* El aviso no tiene cristal que teñir: alrededor de la isla no hay nada. */}
+      <div className="ventana" style={label === "aviso" ? undefined : { backgroundColor: tinte }}>
         {Vista ? <Vista /> : null}
       </div>
     </MotionConfig>
