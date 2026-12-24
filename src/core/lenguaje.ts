@@ -63,6 +63,7 @@ const FRANJA_DETRAS = /^\s+(?:por|de) la (mañana|tarde|noche|madrugada)(?=\s|$|
 
 /** "el lunes que viene": forwardDate ya da el siguiente; solo hay que quitarlo del título. */
 const QUE_VIENE_DETRAS = /^\s+que viene(?=\s|$|[,.;])/i;
+const DIA_QUE_VIENE = /(?<=(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+)que viene(?=\s|$|[,.;])/giu;
 
 /** Horas que, dichas a secas, son de la tarde: "a las 5 recoger al niño". A partir de las 7 vale lo escrito. */
 const ULTIMA_HORA_AMBIGUA = 6;
@@ -221,6 +222,9 @@ export function interpretar(
     tramos.push({ inicio: repeticion.inicio, fin: repeticion.fin, tipo: "repeticion" });
   }
 
+  // En blanco para que chrono junte "el viernes que viene a las 18:30" (se conservan las posiciones).
+  texto = texto.replace(DIA_QUE_VIENE, (m) => " ".repeat(m.length));
+
   const resultado = es
     .parse(texto, ahora, { forwardDate: true })
     .find((r) => !esFalsoPositivo(r.text, r.index));
@@ -263,7 +267,7 @@ export function interpretar(
   if (fraccion) fin += fraccion[0].length;
   const franja = texto.slice(fin).match(FRANJA_DETRAS);
   if (franja) fin += franja[0].length;
-  if (resultado.start.isCertain("weekday")) fin += texto.slice(fin).match(QUE_VIENE_DETRAS)?.[0].length ?? 0;
+  if (resultado.start.isCertain("weekday")) fin += entrada.slice(fin).match(QUE_VIENE_DETRAS)?.[0].length ?? 0;
   const frase = (resultado.text + (franja?.[0] ?? "")).toLowerCase();
   const dia_dicho =
     resultado.start.isCertain("weekday") || resultado.start.isCertain("day") || /\besta (?:mañana|tarde|noche)\b/.test(frase);

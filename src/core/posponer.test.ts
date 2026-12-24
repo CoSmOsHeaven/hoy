@@ -62,6 +62,8 @@ describe("mover", () => {
     ["relativo a ahora aunque sea de otro día", item("2026-12-14T09:00:00", true), "en 2 horas", "2026-12-10T14:00:00", true],
     ["hoy, con su hora ya pasada: sin hora", item("2026-12-08T09:00:00", true), "hoy", "2026-12-10T00:00:00", false],
     ["lo que no tenía fecha", item(null), "el sábado", "2026-12-12T00:00:00", false],
+    ["el viernes que viene con hora", hoy1730, "el viernes que viene a las 18:30", "2026-12-11T18:30:00", true],
+    ["el lunes que viene sin hora", hoy1730, "el lunes que viene", "2026-12-14T17:30:00", true],
     ["esta noche", hoy1730, "esta noche", "2026-12-10T21:00:00", true],
   ])("%s", (_, de, texto, esperado, has_time) => {
     expect(a(de, texto)?.campos).toMatchObject({ due_at: madrid(esperado), has_time, snoozed_until: null });

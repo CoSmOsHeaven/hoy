@@ -632,7 +632,7 @@ function Fila(props: PropsFila) {
   const { item, vista, ahora, seleccionada, pasada, conCmd, hecha, moviendo, alMover, alCancelarMover } = props;
   const { alSeleccionar, alAbrir, alAlternarHecho, alBorrar, refFila, ref } = props;
   const atrasada = esAtrasado(item, ahora);
-  const clases = ["fila", hecha && "hecha", item.important && "importante", pasada && "pasada"]
+  const clases = ["fila", hecha && "hecha", item.important && "importante", pasada && "pasada", moviendo && "moviendo"]
     .filter(Boolean)
     .join(" ");
   const regla = item.rrule ? deRrule(item.rrule) : null;
@@ -648,7 +648,7 @@ function Fila(props: PropsFila) {
             : null
         : null;
   const cuando = vista === "proximos" && item.due_at ? describirCuando(item.due_at, item.has_time, ahora) : null;
-  const atajos = conCmd && seleccionada;
+  const atajos = conCmd && seleccionada && !moviendo;
 
   return (
     <motion.li
@@ -699,7 +699,6 @@ function Fila(props: PropsFila) {
             <IconoRepetir />
           </span>
         )}
-        {moviendo && <Mover item={item} alMover={alMover} alCancelar={alCancelarMover} />}
       </span>
       {atajos ? (
         <span className="atajos-fila">
@@ -729,6 +728,8 @@ function Fila(props: PropsFila) {
           <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
         </svg>
       </button>
+      {/* En su propia línea, a todo el ancho: la fila de arriba no cambia. */}
+      {moviendo && <Mover item={item} alMover={alMover} alCancelar={alCancelarMover} />}
     </motion.li>
   );
 }

@@ -119,6 +119,8 @@ describe("reglas propias", () => {
 
   it("'el lunes que viene'", () => {
     expect(interpretar("el lunes que viene dentista", ahora)).toMatchObject({ title: "Dentista", due_at: madrid("2026-12-14T00:00:00") });
+    expect(interpretar("el lunes que viene a las 18:30 dentista", ahora)).toMatchObject({ title: "Dentista", due_at: madrid("2026-12-14T18:30:00") });
+    expect(interpretar("preparar la semana que viene", ahora)).toMatchObject({ title: "Preparar la semana que viene", due_at: null });
   });
 
   it("'a mediodía' tiene hora", () => {
