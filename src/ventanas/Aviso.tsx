@@ -8,7 +8,7 @@ import { repo } from "../data/repo";
 import type { AccionDeAviso } from "./accionesDeAvisos";
 import { IconoImportante } from "./iconos";
 
-/** Lo que manda src-tauri/src/tarjeta.rs: el aviso más antiguo y cuántos esperan detrás. */
+/** Lo que manda src-tauri/src/tarjeta.rs: el primer aviso y cuántos esperan detrás. */
 interface Tarjeta {
   aviso: { item_id: string; titulo: string; cuando: string; importante: boolean; insistente: boolean } | null;
   mas: number;

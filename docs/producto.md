@@ -95,7 +95,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 1. A su hora, la luz del icono baja y se abre en una tarjeta de cristal con cuatro botones: **Hecho**, **+10 min**, **Esta tarde** (o **Esta noche**, si la tarde ya ha pasado) y **Mañana**. Responden al primer clic y la app en la que estés no pierde el foco.
 2. Hecho → se completa. Si se repite, se crea la siguiente ocurrencia. +10 min reprograma el aviso sin cambiar la fecha original. Todo se puede deshacer con `⌘Z` en el panel.
 3. Un clic en el título abre el panel con el elemento seleccionado.
-4. Varios a la vez: una sola tarjeta con el más antiguo y "y 2 más"; al responder, pasa al siguiente. Si se resuelve desde el panel, la tarjeta se va.
+4. Varios a la vez: una sola tarjeta con el más antiguo y "y 2 más"; al responder, pasa al siguiente. Lo insistente espera detrás de lo normal, para no taparlo. Si se resuelve desde el panel, la tarjeta se va.
 5. Lo normal se retira solo a los 20 s a la vista (con el ratón encima o la sesión bloqueada no corre el tiempo). No deja rastro en el Centro de notificaciones: el rastro es Hoy.
 6. La tarjeta se ve aunque haya un modo de concentración activo y al compartir pantalla. Para evitarlo, "Avisos: de macOS" en Opciones: notificación con un botón, Hecho (macOS esconde en un menú las que tienen más de uno), y un clic en ella abre el panel para `P` o `M`.
 7. Si lo ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.

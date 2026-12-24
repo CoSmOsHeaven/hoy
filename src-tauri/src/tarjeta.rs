@@ -50,14 +50,15 @@ pub struct Aviso {
     pub momento: DateTime<Utc>,
 }
 
-/// Lo que pinta la ventana: el aviso más antiguo y cuántos esperan detrás.
+/// Lo que pinta la ventana: el primer aviso y cuántos esperan detrás.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Vista {
     aviso: Option<Aviso>,
     mas: usize,
 }
 
-/// Los avisos sin responder, del más antiguo al más nuevo. Solo se ve el primero.
+/// Los avisos sin responder. Solo se ve el primero: van del más antiguo al más nuevo, pero lo
+/// insistente detrás, porque se queda hasta que respondas y taparía lo que acaba de llegar.
 #[derive(Default)]
 struct Cola {
     avisos: Vec<Aviso>,
@@ -67,16 +68,33 @@ struct Cola {
 
 impl Cola {
     /// Añade un aviso. Si el elemento ya tenía uno (insiste, o llega su hora tras el
-    /// preaviso), lo sustituye en su sitio.
-    fn poner(&mut self, aviso: Aviso) {
+    /// preaviso), lo sustituye en su sitio. `mirando`: el primero no se cambia, que el clic
+    /// puede estar en camino.
+    fn poner(&mut self, aviso: Aviso, mirando: bool) {
         match self.avisos.iter().position(|a| a.item_id == aviso.item_id) {
+            // Su preaviso no insistía y ahora sí: detrás de lo normal, como los demás.
+            Some(i) if aviso.insistente && !self.avisos[i].insistente && !(i == 0 && mirando) => {
+                self.dejar(|a| a.item_id != aviso.item_id);
+                self.avisos.push(aviso);
+            }
             Some(i) => {
                 self.avisos[i] = aviso;
                 if i == 0 {
                     self.visto = Duration::ZERO;
                 }
             }
-            None => self.avisos.push(aviso),
+            None => {
+                let fin = self.avisos.len();
+                let insistente = self.avisos.iter().position(|a| a.insistente);
+                let sitio = match insistente {
+                    Some(i) if !aviso.insistente => i.max(usize::from(mirando)),
+                    _ => fin,
+                };
+                self.avisos.insert(sitio, aviso);
+                if sitio == 0 {
+                    self.visto = Duration::ZERO;
+                }
+            }
         }
     }
 
@@ -162,7 +180,8 @@ pub fn preparar(app: &AppHandle) {
 /// Enseña un aviso nuevo, con el sonido de alerta de macOS.
 pub fn lanzar<R: Runtime>(app: &AppHandle<R>, aviso: Aviso) {
     println!("[tarjeta] aviso de '{}' ({})", aviso.titulo, aviso.cuando);
-    cambiar(app, |cola| cola.poner(aviso));
+    let mirando = raton_encima(&app.state::<Tarjeta>());
+    cambiar(app, |cola| cola.poner(aviso, mirando));
     app.state::<Tarjeta>().despertar.notify_one();
     bandeja::latir_icono(app.clone());
     #[cfg(target_os = "macos")]
@@ -489,6 +508,12 @@ mod tests {
                 .with_timezone(&Utc),
         }
     }
+    fn insistente(id: &str, hora: &str) -> Aviso {
+        Aviso {
+            insistente: true,
+            ..aviso(id, hora)
+        }
+    }
     fn ids(cola: &Cola) -> Vec<&str> {
         cola.avisos.iter().map(|a| a.item_id.as_str()).collect()
     }
@@ -504,7 +529,7 @@ mod tests {
         let mut cola = Cola::default();
         assert_eq!(cola.vista().aviso, None);
         for id in ["a", "b", "c"] {
-            cola.poner(aviso(id, "10:00"));
+            cola.poner(aviso(id, "10:00"), false);
         }
         assert_eq!(cola.vista().aviso.unwrap().item_id, "a");
         assert_eq!(cola.vista().mas, 2);
@@ -516,10 +541,10 @@ mod tests {
     #[test]
     fn el_mismo_elemento_se_sustituye_en_su_sitio() {
         let mut cola = Cola::default();
-        cola.poner(aviso("a", "09:30"));
-        cola.poner(aviso("b", "09:40"));
+        cola.poner(aviso("a", "09:30"), false);
+        cola.poner(aviso("b", "09:40"), false);
         cola.avanzar(Duration::from_secs(15));
-        cola.poner(aviso("a", "10:00"));
+        cola.poner(aviso("a", "10:00"), false);
         assert_eq!(ids(&cola), ["a", "b"]);
         // Y vuelve a tener sus 20 s enteros.
         cola.avanzar(Duration::from_secs(15));
@@ -529,8 +554,8 @@ mod tests {
     #[test]
     fn lo_normal_se_retira_y_el_siguiente_empieza_de_cero() {
         let mut cola = Cola::default();
-        cola.poner(aviso("a", "10:00"));
-        cola.poner(aviso("b", "10:00"));
+        cola.poner(aviso("a", "10:00"), false);
+        cola.poner(aviso("b", "10:00"), false);
         cola.avanzar(Duration::from_secs(19));
         assert_eq!(ids(&cola), ["a", "b"]);
         cola.avanzar(Duration::from_secs(1));
@@ -545,19 +570,47 @@ mod tests {
     #[test]
     fn lo_insistente_se_queda() {
         let mut cola = Cola::default();
-        cola.poner(Aviso {
-            insistente: true,
-            ..aviso("a", "10:00")
-        });
+        cola.poner(insistente("a", "10:00"), false);
         cola.avanzar(Duration::from_secs(3600));
         assert_eq!(ids(&cola), ["a"]);
+    }
+
+    #[test]
+    fn lo_insistente_no_tapa_lo_nuevo() {
+        let mut cola = Cola::default();
+        cola.poner(insistente("viejo", "09:00"), false);
+        cola.poner(aviso("a", "10:00"), false);
+        cola.poner(aviso("b", "10:00"), false);
+        cola.poner(insistente("otro", "10:00"), false);
+        assert_eq!(ids(&cola), ["a", "b", "viejo", "otro"]);
+        // Lo normal pasa y lo insistente vuelve a verse.
+        cola.avanzar(A_LA_VISTA);
+        cola.avanzar(A_LA_VISTA);
+        assert_eq!(ids(&cola), ["viejo", "otro"]);
+    }
+
+    #[test]
+    fn el_preaviso_que_pasa_a_insistir_deja_pasar() {
+        let mut cola = Cola::default();
+        cola.poner(aviso("a", "09:59"), false);
+        cola.poner(aviso("b", "09:59"), false);
+        cola.poner(insistente("a", "10:00"), false);
+        assert_eq!(ids(&cola), ["b", "a"]);
+    }
+
+    #[test]
+    fn con_el_raton_encima_no_cambia_lo_que_se_ve() {
+        let mut cola = Cola::default();
+        cola.poner(insistente("viejo", "09:00"), true);
+        cola.poner(aviso("a", "10:00"), true);
+        assert_eq!(ids(&cola), ["viejo", "a"]);
     }
 
     #[test]
     fn se_va_lo_hecho_lo_pospuesto_y_lo_movido() {
         let mut cola = Cola::default();
         for id in ["hecho", "movido", "igual"] {
-            cola.poner(aviso(id, "10:00"));
+            cola.poner(aviso(id, "10:00"), false);
         }
         let mut igual = aviso("igual", "10:00");
         igual.titulo = "título nuevo".to_owned();
