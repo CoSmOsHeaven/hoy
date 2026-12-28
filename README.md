@@ -40,10 +40,10 @@ npm test            # Vitest
 npm run typecheck   # TypeScript de la app, la config y los tests
 ```
 
-- **Atajo de captura:** `⌥Space` por defecto. Se cambia en Opciones (clic derecho en el icono → Opciones…, o ⌘, en el panel).
+- **Atajo de captura:** `⌥Space` por defecto. Se cambia en Ajustes (clic derecho en el icono → Ajustes…, o ⌘, en el panel).
 - **Base de datos:** `~/Library/Application Support/com.rzubasti.hoy/hoy.db`. Las migraciones están en `src-tauri/migrations/` y se registran en `src-tauri/src/basedatos.rs`.
 - **Lenguaje natural:** `src/core/lenguaje.ts` (chrono-node en español + reglas propias). Las horas de "esta tarde" y "esta noche" están en `src/core/opciones.ts`.
-- **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Salen en la tarjeta de Halo (`tarjeta.rs` y `src/ventanas/Aviso.tsx`) o como notificación de macOS (`avisos.rs`), según Opciones; lo que respondes lo aplica el panel.
+- **Avisos:** `src-tauri/src/programador.rs` revisa la base de datos (como mucho cada 30 s) y lanza los avisos de hoy; `avisos_lanzados` evita repetirlos. Lo sin hora avisa a las 9:00. Salen en la tarjeta de Halo (`tarjeta.rs` y `src/ventanas/Aviso.tsx`) o como notificación de macOS (`avisos.rs`), según Ajustes; lo que respondes lo aplica el panel.
 - **La tarjeta no quita el foco:** es un `NSPanel` no activable creado a mano, al que se muda el contenido de la ventana "aviso" de Tauri. Con una ventana normal, aunque sea `focusable: false`, el clic activa Halo.
 - **Cuenta atrás:** `src-tauri/src/cuenta.rs`. Con texto, el icono se ensancha: para colocar algo bajo el anillo, usa `bandeja::anillo`, no el rectángulo del icono.
 - **Preaviso:** "avisa 30 min antes" al capturar o con R; "sin preaviso" con R lo quita.
@@ -56,7 +56,7 @@ npm run typecheck   # TypeScript de la app, la config y los tests
   - Tab/⇧Tab o ⌘1–3 cambian de pestaña · ⌘N abre la captura · ⌘, las opciones · Esc cierra.
 - **Luz del día:** el resplandor de la cabecera (`src/core/cielo.ts`, sin ubicación: usa la latitud del centro de la península) y los halos de Hechas (`src/core/halo.ts`) se calculan en local. El vuelo al guardar va en una ventana transparente aparte (`src-tauri/src/vuelo.rs` y `src/ventanas/Vuelo.tsx`).
 - **Captura:** Enter guarda y cierra · ⌘Enter guarda y sigue · Tab abre las notas (⌘↩ guarda con ellas) · Esc cancela.
-- **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Opciones. En desarrollo no se toca.
+- **Abrir al iniciar sesión:** se activa solo la primera vez que arranca la app instalada; se quita en Ajustes. En desarrollo no se toca.
 - **Salir:** clic derecho en el icono de la barra → Salir de Halo.
 
 ## Instalar y actualizar

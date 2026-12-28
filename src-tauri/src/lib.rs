@@ -36,6 +36,7 @@ pub fn run() {
             captura::cambiar_atajo,
             opciones::abrir_opciones,
             opciones::cerrar_opciones,
+            opciones::probar_aviso,
             ventanas::toque_haptico,
             bandeja::cerrar_panel,
             bandeja::latir_icono,
@@ -85,7 +86,7 @@ pub fn run() {
                     _ => {}
                 }
             }
-            // El botón rojo de Opciones la oculta en vez de destruirla.
+            // El botón rojo de Ajustes la oculta en vez de destruirla.
             if let WindowEvent::CloseRequested { api, .. } = evento
                 && ventana.label() == opciones::VENTANA_OPCIONES
             {

@@ -127,17 +127,19 @@ impl Cola {
     }
 
     /// Pone la cola al día con la base de datos. `vigentes`: el aviso que toca ahora de cada
-    /// elemento pendiente. Se va lo completado, borrado, movido o pospuesto.
+    /// elemento pendiente. Se va lo completado, borrado, movido o pospuesto. El de prueba se queda.
     fn conciliar(&mut self, vigentes: &HashMap<String, Aviso>) {
         self.dejar(|a| {
-            vigentes
-                .get(&a.item_id)
-                .is_some_and(|v| v.momento == a.momento)
+            a.item_id == avisos::PRUEBA
+                || vigentes
+                    .get(&a.item_id)
+                    .is_some_and(|v| v.momento == a.momento)
         });
         for a in &mut self.avisos {
-            let v = &vigentes[&a.item_id];
-            a.titulo.clone_from(&v.titulo);
-            a.importante = v.importante;
+            if let Some(v) = vigentes.get(&a.item_id) {
+                a.titulo.clone_from(&v.titulo);
+                a.importante = v.importante;
+            }
         }
     }
 
@@ -719,5 +721,14 @@ mod tests {
         cola.conciliar(&vigentes(&[aviso("movido", "10:30"), igual]));
         assert_eq!(ids(&cola), ["igual"]);
         assert_eq!(cola.avisos[0].titulo, "título nuevo");
+    }
+
+    #[test]
+    fn el_de_prueba_no_se_va_al_conciliar() {
+        let mut cola = Cola::default();
+        cola.poner(aviso(avisos::PRUEBA, "10:00"), false);
+        cola.poner(aviso("hecho", "10:00"), false);
+        cola.conciliar(&HashMap::new());
+        assert_eq!(ids(&cola), [avisos::PRUEBA]);
     }
 }

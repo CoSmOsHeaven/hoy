@@ -14,7 +14,7 @@ const MODIFICADORES = ["Cmd", "Ctrl", "Alt", "Shift"] as const;
 const SIMBOLOS: Record<string, string> = { Cmd: "⌘", Ctrl: "⌃", Alt: "⌥", Shift: "⇧" };
 const TECLAS_SOLO_MODIFICADOR = /^(Meta|Control|Alt|Shift|OS|CapsLock|Fn)(Left|Right)?$/;
 const NOMBRES: Record<string, string> = {
-  Space: "Space",
+  Space: "Espacio",
   Comma: ",",
   Period: ".",
   Slash: "/",

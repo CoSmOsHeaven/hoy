@@ -22,9 +22,9 @@ De momento, el único usuario de Halo Cloud es su autor. El diseño admite más 
 | Avisos con varios Macs | Saltan en todos. Al responder en uno (Hecho, +10 min, Mañana), desaparecen en los demás y no vuelven a insistir. |
 | Rapidez | Segundos o pocos minutos, sin tiempo real. Al abrir el panel se sincroniza en el momento. |
 | Salir de la nube en un Mac | Ese Mac vuelve a ser 100 % local y conserva todo lo que tenía. |
-| Dispositivos | Máximo 3 por cuenta. Se ven en Opciones (nombre, última sincronización) y se pueden desconectar. Desconectar cambia la llave: ese dispositivo deja de poder leer lo nuevo. |
+| Dispositivos | Máximo 3 por cuenta. Se ven en Ajustes (nombre, última sincronización) y se pueden desconectar. Desconectar cambia la llave: ese dispositivo deja de poder leer lo nuevo. |
 | Borrar la cuenta | Al momento, con confirmación: se borran la cuenta y todos los datos del servidor. Los dispositivos conservan su copia local. |
-| Interfaz | Una sección "Halo Cloud" en Opciones y un indicador discreto de estado en el panel. |
+| Interfaz | Una sección "Halo Cloud" en Ajustes y un indicador discreto de estado en el panel. |
 | Coste | Gratis: con un solo usuario basta el plan gratuito de Supabase. |
 | Servidor | Supabase, alojado en la UE: autenticación por email, Postgres y API. Solo almacena datos cifrados. |
 | Protección de datos | Datos en la UE, cifrado de extremo a extremo, el email como único dato personal y borrado completo de la cuenta (CU14). Si se abre a más gente, hará falta además una política de privacidad. |
@@ -35,7 +35,7 @@ Cada caso lleva quién, qué hace y cómo se sabe que funciona.
 
 ### CU1 · Activar Halo Cloud en el primer Mac
 
-1. En Opciones → Halo Cloud pulsas "Activar" y escribes tu email.
+1. En Ajustes → Halo Cloud pulsas "Activar" y escribes tu email.
 2. Llega un email con un enlace o un código de 6 cifras. Al usarlo, la cuenta queda creada.
 3. Halo genera la llave de cifrado en el Mac y te enseña el **código de recuperación**. Para seguir, tienes que confirmar que lo has guardado (por ejemplo, escribiendo unas palabras del código).
 4. Tus tareas locales se cifran y se suben.
@@ -126,7 +126,7 @@ Borras una tarea en el Mac A y desaparece del Mac B.
 ### CU10 · Ver el estado de la sincronización
 
 - En el panel, un indicador discreto muestra uno de estos estados: sincronizado, sincronizando, sin conexión (los cambios esperan) o con un problema (por ejemplo, la sesión ha caducado).
-- En Opciones → Halo Cloud, la cuenta, la última sincronización y "Sincronizar ahora".
+- En Ajustes → Halo Cloud, la cuenta, la última sincronización y "Sincronizar ahora".
 
 **Funciona si:**
 - Sin conexión, todo funciona igual y los cambios se acumulan.
@@ -134,7 +134,7 @@ Borras una tarea en el Mac A y desaparece del Mac B.
 
 ### CU11 · Ver y desconectar un dispositivo
 
-1. En Opciones → Halo Cloud → Dispositivos ves "MacBook Air · hace 2 min" e "iMac · hace 3 días".
+1. En Ajustes → Halo Cloud → Dispositivos ves "MacBook Air · hace 2 min" e "iMac · hace 3 días".
 2. Desconectas el iMac, que has perdido.
 3. La llave cambia, y los demás dispositivos reciben la nueva sin que hagas nada.
 
@@ -144,7 +144,7 @@ Borras una tarea en el Mac A y desaparece del Mac B.
 
 ### CU12 · Nuevo código de recuperación
 
-Desde Opciones generas un código nuevo, por ejemplo si crees que alguien vio el anterior.
+Desde Ajustes generas un código nuevo, por ejemplo si crees que alguien vio el anterior.
 
 **Funciona si:** el antiguo deja de servir.
 
@@ -159,7 +159,7 @@ Pulsas "Salir de Halo Cloud" en un Mac.
 
 ### CU14 · Borrar la cuenta
 
-Desde Opciones, con confirmación explícita (escribir el email, por ejemplo), se borran la cuenta y todos los datos del servidor.
+Desde Ajustes, con confirmación explícita (escribir el email, por ejemplo), se borran la cuenta y todos los datos del servidor.
 
 **Funciona si:**
 - Al instante, en el servidor no queda nada de esa cuenta.
@@ -204,7 +204,7 @@ Sin ningún dispositivo y sin código de recuperación no hay forma de recuperar
 1. **Preparar el terreno (solo local):** marcas de tiempo por campo, cola de cambios en `repo` e ids deterministas para las repeticiones. La app no cambia por fuera.
 2. **Cuenta y primer Mac (CU1):** proyecto de Supabase en la UE con registro cerrado, email con código, llave, código de recuperación y subida cifrada.
 3. **Bajar y fusionar (CU3, CU4, CU4b, CU5, CU6, CU7, CU8):** el segundo Mac con código de recuperación, sincronización periódica y fusión por campo.
-4. **Estado (CU10):** indicador en el panel y sección en Opciones.
+4. **Estado (CU10):** indicador en el panel y sección en Ajustes.
 5. **Avisos entre Macs (CU9).**
 6. **Emparejar desde otro dispositivo (CU2).**
 7. **Dispositivos, nuevo código, salir y borrar cuenta (CU11 a CU15).**

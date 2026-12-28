@@ -57,7 +57,7 @@ Probado en la 0.5: crea su propia carpeta en `~/Library/Application Support/` y 
 
 ### Recetas del repo
 
-- **Opción nueva**: `Opciones`, `OPCIONES_POR_DEFECTO`, `CLAVES`, lectura y escritura en `src/core/opciones.ts`; su fila en `Opciones.tsx`; si la usa Rust, `ajustes_desde` en `programador.rs`. La ventana de Opciones está justa de alto (680): súbelo en `tauri.conf.json`.
+- **Opción nueva**: `Opciones`, `OPCIONES_POR_DEFECTO`, `CLAVES`, lectura y escritura en `src/core/opciones.ts`; su `Fila` en la pestaña que le toque de `Opciones.tsx`; si la usa Rust, `ajustes_desde` en `programador.rs`. La ventana de Ajustes tiene pestañas (General, Horas, Avisos): un tema nuevo, como el calendario, lleva la suya.
 - **Campo nuevo en `items`**: migración, registro en `basedatos.rs`, `item.ts`, `filas.ts`, `crear` y `completar` en `repo.ts` (¿lo hereda la siguiente ocurrencia?) y los elementos de prueba de `halo.test.ts` y `vistas.test.ts`.
 - **Ventana nueva**: `tauri.conf.json`, `capabilities/default.json`, el mapa `vistas` de `App.tsx` y, si es de adorno o no debe retener el foco, la excepción de `ventanas::ocultar`.
 - **Mostrar sin robar el foco**: `orderFrontRegardless()`, como en `vuelo.rs`. `show()` y `ventanas::mostrar` dan el foco.
@@ -116,7 +116,7 @@ Probado en la 0.5: crea su propia carpeta en `~/Library/Application Support/` y 
 
 - Solo lo próximo de hoy con hora. Si se pospuso, cuenta hasta `snoozed_until`.
 - Título recortado a unos 18 caracteres con "…". En el último minuto, "ahora"; desaparece al avisar.
-- Interruptor en Opciones, activado por defecto.
+- Interruptor en Ajustes, activado por defecto.
 - Se calcula en Rust como función pura con tests y se pone con `set_title` en el icono (`tray_by_id("principal")`), solo si cambia.
 - El programador duerme hasta 30 s: suficiente para minutos, pero debe despertar también al empezar la cuenta atrás.
 
@@ -170,8 +170,8 @@ Probado en la 0.5: crea su propia carpeta en `~/Library/Application Support/` y 
 
 **Propuesta de comportamiento**
 
-- **Desactivado por defecto**. Se activa en Opciones, y solo entonces se pide el permiso. Si se deniega, se explica cómo darlo en Ajustes del Sistema.
-- En Opciones se elige qué calendarios se ven.
+- **Desactivado por defecto**. Se activa en Ajustes, y solo entonces se pide el permiso. Si se deniega, se explica cómo darlo en Ajustes del Sistema.
+- En Ajustes se elige qué calendarios se ven.
 - La fila lleva la hora, una barra fina con el color del calendario en lugar del círculo, y el título en tono suave. Lo pasado se apaga, como lo demás.
 - Los eventos de todo el día van en una línea discreta arriba, sin ocupar filas. Los rechazados y los cancelados no salen.
 - No cuentan en el número de la pestaña, ni en el anillo de la barra, ni en los halos, y no avisan.

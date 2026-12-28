@@ -36,9 +36,9 @@ pub fn al_perder_foco<R: Runtime>(panel: &tauri::Window<R>) {
 }
 
 /// Crea el icono de la bandeja. Clic izquierdo: abre o cierra el panel.
-/// Clic derecho: menú con Opciones, actualizaciones y "Salir" (sin Dock, es la única forma de cerrar la app).
+/// Clic derecho: menú con Ajustes, actualizaciones y "Salir" (sin Dock, es la única forma de cerrar la app).
 pub fn crear(app: &AppHandle) -> tauri::Result<()> {
-    let opciones = MenuItem::with_id(app, "opciones", "Opciones…", true, Some("CmdOrCtrl+,"))?;
+    let opciones = MenuItem::with_id(app, "opciones", "Ajustes…", true, Some("CmdOrCtrl+,"))?;
     let actualizar = MenuItem::with_id(
         app,
         actualizaciones::ID_MENU,

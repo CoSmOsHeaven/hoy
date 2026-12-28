@@ -21,7 +21,7 @@ use crate::cuenta::{Cuenta, cuenta_atras};
 use crate::tarjeta::{self, Aviso};
 
 /// Opciones que usa el programador. Vienen de la tabla settings (las guarda la pantalla
-/// de Opciones con las claves de src/core/opciones.ts); si faltan, los valores por defecto.
+/// de Ajustes con las claves de src/core/opciones.ts); si faltan, los valores por defecto.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Ajustes {
     /// Hora a la que avisa algo con fecha pero sin hora.

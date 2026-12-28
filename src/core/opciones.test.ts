@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ajustesDesdeOpciones, leerHora, OPCIONES_POR_DEFECTO, opcionesDesdeAjustes } from "./opciones";
+import { ajustesDesdeOpciones, describirIntervalo, intervalosDeInsistencia, leerHora, OPCIONES_POR_DEFECTO, opcionesDesdeAjustes } from "./opciones";
 
 describe("leerHora", () => {
   it.each([
@@ -11,6 +11,17 @@ describe("leerHora", () => {
     ["nueve", null],
   ])("%s", (texto, esperado) => {
     expect(leerHora(texto)).toEqual(esperado);
+  });
+});
+
+describe("intervalos de insistencia", () => {
+  it("conserva el que ya había, en su sitio", () => {
+    expect(intervalosDeInsistencia(5)).toEqual([1, 2, 5, 10, 15, 30, 60]);
+    expect(intervalosDeInsistencia(7)).toEqual([1, 2, 5, 7, 10, 15, 30, 60]);
+  });
+
+  it("se leen seguidos", () => {
+    expect([1, 5, 60].map(describirIntervalo)).toEqual(["cada minuto", "cada 5 min", "cada hora"]);
   });
 });
 

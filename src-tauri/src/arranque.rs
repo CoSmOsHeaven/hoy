@@ -2,11 +2,11 @@
 //! (un .plist en ~/Library/LaunchAgents) que launchd lee al entrar en la sesión.
 //!
 //! Va activado por defecto, pero solo la primera vez: el ajuste `arranque_auto` recuerda
-//! que ya se configuró, y a partir de ahí manda lo que elijas en Opciones.
+//! que ya se configuró, y a partir de ahí manda lo que elijas en Ajustes.
 
 use tauri::{AppHandle, Runtime};
 
-/// Clave en settings. La escribe también Opciones (src/data/repo.ts).
+/// Clave en settings. La escribe también Ajustes (src/data/repo.ts).
 #[cfg_attr(debug_assertions, allow(dead_code))]
 pub const CLAVE: &str = "arranque_auto";
 

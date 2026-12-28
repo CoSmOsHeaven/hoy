@@ -1,4 +1,4 @@
-//! Avisos con las notificaciones de macOS ("Avisos: de macOS" en Opciones). Los de Halo, en
+//! Avisos con las notificaciones de macOS ("Notificación de macOS" en Ajustes). Los de Halo, en
 //! tarjeta.rs.
 //!
 //! Cada aviso lleva un único botón, Hecho: con más de una acción, macOS las mete en un
@@ -62,8 +62,15 @@ pub fn registrar(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
     Ok(())
 }
 
-/// Manda al panel lo que se ha respondido a un aviso; él lo aplica.
+/// Id del aviso de prueba de los ajustes: no es de ningún elemento.
+pub const PRUEBA: &str = "prueba";
+
+/// Manda al panel lo que se ha respondido a un aviso; él lo aplica. Al de prueba no hay nada
+/// que aplicarle.
 pub fn pasar_al_panel<R: Runtime>(app: &AppHandle<R>, accion: String, item_id: String) {
+    if item_id == PRUEBA {
+        return;
+    }
     if let Err(e) = app.emit_to(
         VENTANA_PANEL,
         EVENTO_ACCION,

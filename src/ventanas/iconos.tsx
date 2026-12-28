@@ -47,6 +47,17 @@ export function IconoImportante() {
   );
 }
 
+/** Dos controles deslizantes: los ajustes generales. */
+export function IconoControles() {
+  return (
+    <svg {...base}>
+      <path d="M2.5 5h6M12 5h1.5M2.5 11H4M7.5 11h6" />
+      <circle cx="10.2" cy="5" r="1.7" />
+      <circle cx="5.8" cy="11" r="1.7" />
+    </svg>
+  );
+}
+
 /** Dos flechas en bucle: se repite. */
 export function IconoRepetir() {
   return (

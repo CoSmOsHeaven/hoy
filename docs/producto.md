@@ -32,9 +32,9 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Prioridad | Una sola marca: importante sí/no, con `!` al escribir. `!!` además lo hace insistente. |
 | Vista Hoy | Orden: atrasadas → con hora (cronológico) → sin hora → sin fecha (tareas, bajo un separador). Lo importante va destacado dentro de cada grupo. |
 | Otras vistas | Próximos (fechas futuras) y Hechas (historial). Lo sin fecha no tiene vista propia: va al final de Hoy (se unificó con la antigua Bandeja tras H6). |
-| Avisos | Isla negra que crece desde la muesca de la pantalla del Mac (aunque haya otras; sin muesca, flota bajo la barra de menú), sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Opciones se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
+| Avisos | Isla negra que crece desde la muesca de la pantalla del Mac (aunque haya otras; sin muesca, flota bajo la barra de menú), sin quitar el foco a la app en la que estés: Hecho, +10 min, Esta tarde y Mañana, con un clic. En Ajustes se puede volver a las notificaciones de macOS. Modo insistente opcional por elemento: repite hasta que actúes. |
 | Preaviso | "avisa 30 min antes": avisa dos veces, antes y a su hora. |
-| Cuenta atrás | En los últimos 15 minutos antes de algo con hora, junto al icono: "Dentista · 12 min". Se quita en Opciones. |
+| Cuenta atrás | En los últimos 15 minutos antes de algo con hora, junto al icono: "Dentista · 12 min". Se quita en Ajustes. |
 | Fecha sin hora | Avisa a una hora fija, configurable en opciones (9:00 por defecto). |
 | Atrasadas | Lo no completado de días anteriores sale arriba en Hoy, marcado como atrasado. |
 | Repetición | Cada N horas, diaria, semanal (días concretos) y mensual, con intervalo si hace falta ("cada 2 semanas"), también en lenguaje natural ("cada lunes 9:00"). |
@@ -68,7 +68,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 | Escribes | Resultado |
 | --- | --- |
 | `comprar pilas` | Tarea sin fecha, al final de Hoy |
-| `mañana comprar pilas` | Mañana a la hora de "mañana" de Opciones (9:00 por defecto) |
+| `mañana comprar pilas` | Mañana a la hora de "mañana" de Ajustes (9:00 por defecto) |
 | `viernes 17:30 dentista !` | Viernes 17:30, importante |
 | `en 20 min sacar la ropa` | Hoy, ahora + 20 min |
 | `cada lunes 9:00 reunión de equipo` | Semanal, lunes 9:00 |
@@ -97,7 +97,7 @@ Es un proyecto para aprender (Tauri, Rust, sincronización), sin prisa, pero cad
 3. Un clic en el título abre el panel con el elemento seleccionado.
 4. Varios a la vez: una sola tarjeta con el más antiguo y "+2"; al responder, pasa al siguiente. Lo insistente espera detrás de lo normal, para no taparlo. Si se resuelve desde el panel, la tarjeta se va.
 5. Lo normal se retira solo a los 20 s a la vista, los que tarda en vaciarse su anillo (con el ratón encima o la sesión bloqueada no corre el tiempo). No deja rastro en el Centro de notificaciones: el rastro es Hoy.
-6. La tarjeta se ve aunque haya un modo de concentración activo y al compartir pantalla. Para evitarlo, "Avisos: de macOS" en Opciones: notificación con un botón, Hecho (macOS esconde en un menú las que tienen más de uno), y un clic en ella abre el panel para `P` o `M`.
+6. La tarjeta se ve aunque haya un modo de concentración activo y al compartir pantalla. Para evitarlo, "Notificación de macOS" en Ajustes: notificación con un botón, Hecho (macOS esconde en un menú las que tienen más de uno), y un clic en ella abre el panel para `P` o `M`.
 7. Si lo ignoras: un elemento normal se queda en Hoy (y pasa a atrasado al cambiar de día). Uno insistente vuelve a avisar cada N minutos hasta que actúes.
 
 ## Modelo de datos
@@ -156,7 +156,7 @@ flowchart TB
   subgraph UI["Interfaz · React + TypeScript"]
     modal["Modal de captura"]
     panel["Panel de la barra"]
-    opciones["Opciones"]
+    opciones["Ajustes"]
   end
   logic["Lógica compartida (TS puro)<br/>parser · orden de Hoy · repetición"]
   repo["Capa repo<br/>único acceso a los datos"]
@@ -227,5 +227,5 @@ Queda fuera a propósito, porque se añade después sin romper nada: `user_id`, 
 
 - [x] Nombre de la app: **Halo**, como el anillo del icono de la barra. El identificador sigue siendo `com.rzubasti.hoy`.
 - [x] Atajo por defecto: ⌥Space (configurable en H4).
-- [x] Intervalo por defecto del modo insistente: 5 min (configurable en Opciones).
-- [x] "Mañana" usa una hora configurable en Opciones, 9:00 por defecto: al capturar "mañana" sin hora y al pulsar `M`.
+- [x] Intervalo por defecto del modo insistente: 5 min (configurable en Ajustes).
+- [x] "Mañana" usa una hora configurable en Ajustes, 9:00 por defecto: al capturar "mañana" sin hora y al pulsar `M`.

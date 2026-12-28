@@ -14,7 +14,7 @@ const ANCHO: f64 = 620.0;
 const ALTO: f64 = 96.0;
 const ALTO_CON_NOTAS: f64 = 250.0;
 
-/// Atajo por defecto para abrir y cerrar la captura; se cambia en Opciones (clave "atajo").
+/// Atajo por defecto para abrir y cerrar la captura; se cambia en Ajustes (clave "atajo").
 /// ⌥Space: el más cómodo. Ojo: lo suelen coger Raycast, Alfred, ChatGPT o la terminal
 /// rápida de Ghostty. Descartados: ⌘⇧N (Finder, "Nueva carpeta"), ⌃⌥Space (macOS, cambiar
 /// de idioma del teclado) y ⌃Space (autocompletado en VS Code y JetBrains).
@@ -65,12 +65,12 @@ pub fn registrar_atajo<R: Runtime>(app: &AppHandle<R>, guardado: Option<String>)
     }
 }
 
-/// Cambia el atajo (desde Opciones). Si el nuevo no se puede registrar, deja el anterior.
+/// Cambia el atajo (desde Ajustes). Si el nuevo no se puede registrar, deja el anterior.
 #[tauri::command]
 pub fn cambiar_atajo<R: Runtime>(app: AppHandle<R>, atajo: String) -> Result<(), String> {
     let nuevo: Shortcut = atajo
         .parse()
-        .map_err(|e| format!("«{atajo}» no es un atajo válido: {e}"))?;
+        .map_err(|_| "Esa combinación no sirve como atajo.".to_owned())?;
     let estado = app.state::<AtajoActual>();
     let mut actual = estado.0.lock().unwrap();
     if *actual == Some(nuevo) {
@@ -89,9 +89,8 @@ pub fn cambiar_atajo<R: Runtime>(app: AppHandle<R>, atajo: String) -> Result<(),
             if let Some(anterior) = *actual {
                 let _ = atajos.register(anterior);
             }
-            Err(format!(
-                "No se pudo usar «{atajo}»: {e}. Puede que otra app lo tenga cogido."
-            ))
+            eprintln!("[captura] no se pudo registrar el atajo {atajo}: {e}");
+            Err("No se ha podido usar ese atajo. Puede que otra app lo tenga cogido.".to_owned())
         }
     }
 }

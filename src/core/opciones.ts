@@ -57,6 +57,19 @@ export const CLAVES = {
   atajo: "atajo",
 } as const satisfies Record<keyof Opciones, string>;
 
+const INTERVALOS = [1, 2, 5, 10, 15, 30, 60];
+
+/** Los minutos entre los que se elige la insistencia. Si el actual es otro, también está. */
+export function intervalosDeInsistencia(actual: number): number[] {
+  return [...new Set([...INTERVALOS, actual])].sort((a, b) => a - b);
+}
+
+/** 1 → "cada minuto", 5 → "cada 5 min", 60 → "cada hora". */
+export function describirIntervalo(min: number): string {
+  if (min === 1) return "cada minuto";
+  return min === 60 ? "cada hora" : `cada ${min} min`;
+}
+
 /** "09:00" → { h: 9, m: 0 }. null si no es una hora válida. */
 export function leerHora(texto: string): Hora | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(texto.trim());

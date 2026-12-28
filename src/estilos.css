@@ -767,69 +767,145 @@ kbd {
   fill: currentColor;
 }
 
-/* ───────── Opciones ───────── */
+/* ───────── Ajustes ───────── */
 
-.opciones {
+.ajustes {
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* Deja sitio a los botones de la ventana (barra de título superpuesta). */
-  padding: 0 24px 16px;
+  line-height: 1.4;
 }
 
-.opciones-cabecera {
-  padding: 40px 0 8px;
+.ajustes :focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--tiempo) 65%, transparent);
+  outline-offset: 1px;
 }
 
-.opciones-cabecera h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 750;
-  letter-spacing: -0.025em;
+.ajustes-cabecera {
+  flex: none;
+  /* A la altura de los botones de la ventana (barra de título superpuesta). */
+  padding: 13px 0 10px;
+  border-bottom: 1px solid var(--linea);
+  text-align: center;
 }
 
-.opciones-lista {
+.ajustes-cabecera h1 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.ajustes-pestanas {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
 }
 
-.opcion {
+.ajustes-pestanas button {
+  width: 84px;
+  padding: 6px 0 5px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--suave);
+}
+
+.ajustes-pestanas button[aria-selected="true"] {
+  background: var(--relleno);
+  color: var(--acento-texto);
+  font-weight: 600;
+}
+
+.ajustes-pestanas svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  margin: 0 auto 3px;
+  stroke-width: 1.15;
+}
+
+.ajustes-hoja {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+}
+
+.ajustes-hoja h2 {
+  margin: 20px 0 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ajustes-hoja h2:first-child {
+  margin-top: 0;
+}
+
+.ajustes-grupo {
+  border-radius: 12px;
+  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.07));
+  box-shadow: 0 0 0 0.5px var(--linea);
+}
+
+.ajustes-fila {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--linea);
+  gap: 14px;
+  min-height: 46px;
+  padding: 7px 12px;
 }
 
-.opcion:last-child {
-  border-bottom: 0;
+.ajustes-fila + .ajustes-fila {
+  border-top: 1px solid var(--linea);
 }
 
-.opcion-texto {
+.ajustes-texto {
   flex: 1;
   min-width: 0;
 }
 
-.opcion-titulo {
-  font-weight: 600;
-}
-
-.opcion-ayuda {
-  margin-top: 2px;
+.ajustes-ayuda {
   font-size: 12px;
-  line-height: 1.35;
   color: var(--suave);
 }
 
-.opcion-control {
-  flex: none;
+.ajustes {
+  /* Los grises y el naranja del tema se quedan cortos en letra pequeña. */
+  --suave: color-mix(in srgb, var(--texto) 66%, transparent);
+  --acento-texto: light-dark(#b84a00, #ff8a3d);
 }
 
-.opcion-control input {
+.ajustes-error {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--rojo);
+}
+
+.ajustes-dicho {
+  color: var(--tiempo);
+  font-weight: 600;
+}
+
+.ajustes-pie {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 7px 12px 0;
+  font-size: 12px;
+  color: var(--suave);
+}
+
+.ajustes-enlace {
+  border-radius: 4px;
+  color: var(--tiempo);
+}
+
+.ajustes input,
+.ajustes select {
+  flex: none;
   padding: 5px 8px;
   border: 0;
   border-radius: 8px;
-  outline: 0;
   background: var(--relleno-fuerte);
   color: inherit;
   font: inherit;
@@ -838,20 +914,118 @@ kbd {
   user-select: text;
 }
 
-.opcion-control input:focus {
-  box-shadow: 0 0 0 2px var(--acento-suave);
+.ajustes select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 26px;
+  /* La flecha: dos trazos que se juntan. */
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: right 14px center, right 10px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
 }
 
-.opciones-minutos {
-  display: inline-flex;
+.ajustes-prueba {
+  padding: 10px 12px;
+}
+
+.ajustes-prueba input {
+  width: 100%;
+  padding: 7px 10px;
+}
+
+.ajustes-prueba p {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.ajustes-cartas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ajustes-carta {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.ajustes-carta-titulo {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+/* Una pantalla en pequeño, con su barra de menús. */
+.ajustes-pantalla {
+  position: relative;
+  height: 92px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(rgba(255, 255, 255, 0.45) 9px, transparent 9px), linear-gradient(#8fb4e8, #d9c8e4);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ajustes-carta[aria-checked="true"] .ajustes-pantalla {
+  box-shadow: 0 0 0 3px var(--acento);
+}
+
+.mini-isla {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 112px;
+  height: 46px;
+  margin-left: -56px;
+  padding: 11px 11px 0;
+  border-radius: 0 0 14px 14px;
+  background: #000;
+  color: #fff;
+}
+
+.mini-isla::after {
+  content: "";
+  display: block;
+  height: 8px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.mini-notificacion {
+  position: absolute;
+  top: 16px;
+  right: 8px;
+  width: 116px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1d1d1f;
+}
+
+.ajustes-probar {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 12px;
   color: var(--suave);
 }
 
-.opciones-minutos input {
-  width: 56px;
-  text-align: right;
+.ajustes-boton {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--relleno-fuerte);
+  font-size: 13px;
+  color: var(--texto);
+}
+
+.ajustes-boton:active {
+  background: var(--relleno);
 }
 
 .grabador {
@@ -873,20 +1047,6 @@ kbd {
   font-weight: 600;
 }
 
-.opciones-estado {
-  margin-top: auto;
-  min-height: 18px;
-  font-size: 12px;
-}
-
-.opciones-estado .ok {
-  color: var(--hecho);
-}
-
-.opciones-estado .error {
-  color: var(--rojo);
-}
-
 /* Si el sistema pide reducir movimiento, fuera también las transiciones de CSS. */
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -896,7 +1056,7 @@ kbd {
 }
 
 
-/* Interruptor de Opciones (Abrir al iniciar sesión). */
+/* Interruptor de los ajustes. */
 .interruptor {
   display: flex;
   width: 34px;

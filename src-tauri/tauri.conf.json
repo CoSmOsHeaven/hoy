@@ -57,10 +57,10 @@
       },
       {
         "label": "opciones",
-        "title": "Opciones",
+        "title": "Ajustes",
         "url": "index.html",
-        "width": 440,
-        "height": 780,
+        "width": 480,
+        "height": 530,
         "center": true,
         "visible": false,
         "resizable": false,

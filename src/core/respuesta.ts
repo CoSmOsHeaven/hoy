@@ -1,8 +1,9 @@
 // La respuesta de la captura: lo que Halo ha entendido y no se ve en lo escrito.
 // "Lunes 28 dic, 09:00 · en 6 días · cada lunes".
 
-import { describirDia, describirPreaviso, diasEntre, horaLocal } from "./formato";
+import { describirCuando, describirDia, describirPreaviso, diasEntre, horaLocal } from "./formato";
 import type { Interpretacion } from "./lenguaje";
+import type { Opciones } from "./opciones";
 import { deRrule, describirRepeticion } from "./repeticion";
 
 /** A partir de aquí, "en 3 meses" dice más que "en 92 días". */
@@ -53,4 +54,25 @@ export function responder(entendido: Interpretacion, ahora: Date): string[] {
   // Lo importante ya lo dicen el "!" y el anillo; que además insista, no.
   if (entendido.insistent) partes.push("insistirá");
   return partes;
+}
+
+/**
+ * Cuándo avisará lo escrito si se guarda ahora, con las horas de los ajustes: "Avisa el viernes
+ * a las 09:00". Sigue las reglas de src-tauri/src/programador.rs (momentos, llega_tarde y debe_avisar).
+ */
+export function cuandoAvisa(entendido: Interpretacion, ahora: Date, { horaSinHora }: Pick<Opciones, "horaSinHora">): string {
+  const { due_at, has_time, insistent, remind_before_min } = entendido;
+  if (!due_at) return "Sin fecha: te espera en Hoy, sin aviso";
+  const fecha = new Date(due_at);
+  if (!has_time) fecha.setHours(horaSinHora.h, horaSinHora.m, 0, 0);
+  if (fecha <= ahora) {
+    // Lo de hoy avisa aunque llegue tarde, salvo si la hora la puso Halo.
+    const enseguida = diasEntre(ahora, fecha) === 0 && (has_time || insistent);
+    return enseguida ? "Avisa nada más guardarlo" : "No avisa: su hora ya ha pasado";
+  }
+  const iso = fecha.toISOString();
+  const dia = describirCuando(iso, false, ahora).toLocaleLowerCase("es");
+  const cuando = `Avisa ${diasEntre(ahora, fecha) > 1 ? "el " : ""}${dia} a las ${horaLocal(iso)}`;
+  const conPreaviso = has_time && remind_before_min !== null && fecha.getTime() - remind_before_min * 60_000 > ahora.getTime();
+  return conPreaviso ? `${cuando} y ${describirPreaviso(remind_before_min)}` : cuando;
 }

@@ -28,7 +28,7 @@ describe("atajoDesdePulsacion", () => {
 
 describe("teclasDeAtajo", () => {
   it.each([
-    ["Alt+Space", ["⌥", "Space"]],
+    ["Alt+Space", ["⌥", "Espacio"]],
     ["Cmd+Shift+KeyN", ["⇧", "⌘", "N"]],
     ["Ctrl+Alt+Digit1", ["⌃", "⌥", "1"]],
     ["Cmd+Comma", ["⌘", ","]],
