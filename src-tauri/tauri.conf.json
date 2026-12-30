@@ -44,7 +44,6 @@
         "resizable": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "visibleOnAllWorkspaces": true,
         "transparent": true,
         "shadow": true,
         "windowEffects": {

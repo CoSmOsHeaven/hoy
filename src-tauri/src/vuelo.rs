@@ -37,7 +37,9 @@ pub fn preparar<R: Runtime>(app: &AppHandle<R>) {
         // Al cerrar la captura se oculta la app para devolver el foco: esta ventana se queda.
         w.setCanHide(false);
         w.setCollectionBehavior(
+            // CanJoinAllApplications: sin él no se ve sobre las apps a pantalla completa.
             Espacios::CanJoinAllSpaces
+                | Espacios::CanJoinAllApplications
                 | Espacios::FullScreenAuxiliary
                 | Espacios::Stationary
                 | Espacios::IgnoresCycle,

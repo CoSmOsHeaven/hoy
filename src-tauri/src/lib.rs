@@ -63,12 +63,14 @@ pub fn run() {
             arranque::por_defecto(app.handle());
             actualizaciones::arrancar(app.handle());
 
-            // Esquinas redondeadas de verdad (ver ventanas::redondear).
-            // Ni el vuelo ni la isla del aviso: se dibujan solos y se les recortarían las puntas.
+            // Esquinas redondeadas de verdad y visibles sobre las apps a pantalla completa.
+            // Ni el vuelo ni la isla del aviso: se dibujan solos (se les recortarían las puntas)
+            // y eligen sus escritorios en su `preparar`.
             #[cfg(target_os = "macos")]
             for (nombre, ventana) in app.webview_windows() {
                 if ![vuelo::VENTANA_VUELO, tarjeta::VENTANA_AVISO].contains(&nombre.as_str()) {
                     ventanas::redondear(&ventana);
+                    ventanas::seguir_al_escritorio(&ventana, nombre != opciones::VENTANA_OPCIONES);
                 }
             }
             vuelo::preparar(app.handle());

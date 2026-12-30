@@ -106,6 +106,27 @@ pub fn redondear<R: Runtime>(ventana: &WebviewWindow<R>) {
     });
 }
 
+/// Deja que la ventana salga en el escritorio en el que estás, también sobre una app a
+/// pantalla completa. Sin esto, macOS la abre en el escritorio de siempre y no se ve.
+///
+/// `flotante`: la captura y el panel están en todos los escritorios. Ajustes es una ventana
+/// normal: se muda a este al abrirla y se queda en él.
+#[cfg(target_os = "macos")]
+pub fn seguir_al_escritorio<R: Runtime>(ventana: &WebviewWindow<R>, flotante: bool) {
+    use objc2_app_kit::NSWindowCollectionBehavior as Espacios;
+    let modo = if flotante {
+        // Sin CanJoinAllApplications, una ventana sin marco dice que está visible y con el foco,
+        // pero no sale sobre las apps a pantalla completa. MoveToActiveSpace sí la enseña, pero
+        // con dos pantallas la descoloca.
+        Espacios::CanJoinAllSpaces | Espacios::CanJoinAllApplications
+    } else {
+        Espacios::MoveToActiveSpace
+    };
+    con_ns_window(ventana, move |w| {
+        w.setCollectionBehavior(w.collectionBehavior() | modo | Espacios::FullScreenAuxiliary);
+    });
+}
+
 /// Un toque en el trackpad (Force Touch), como el de macOS al alinear ventanas.
 /// Se nota solo con el dedo en el trackpad; si no, no pasa nada.
 #[tauri::command]
